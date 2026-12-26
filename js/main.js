@@ -3,6 +3,7 @@ import { StateManager } from './state.js';
 import { InputManager } from './input.js';
 import { CollisionSystem } from './collision.js';
 import { Renderer } from './renderer.js';
+import { Environment } from './environment.js';
 
 const canvas = document.getElementById('game-canvas');
 const state = new StateManager();
@@ -12,6 +13,7 @@ state.canvasHeight = CONFIG.CANVAS_HEIGHT;
 const input = new InputManager(canvas);
 const collision = new CollisionSystem();
 const renderer = new Renderer(canvas);
+const environment = new Environment();
 
 let lastTimestamp = 0;
 
@@ -57,7 +59,8 @@ function gameLoop(timestamp) {
   const dt = Math.min(Math.max(rawDt, 0), CONFIG.MAX_DELTA_TIME);
 
   update(dt);
-  renderer.render(state, input);
+  environment.update(dt);
+  renderer.render(state, input, environment);
   input.endFrame();
 
   requestAnimationFrame(gameLoop);

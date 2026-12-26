@@ -6,11 +6,24 @@ export class Renderer {
     this.ctx = canvas.getContext('2d');
   }
 
-  render(state, input) {
+  render(state, input, environment) {
     const { ctx, canvas } = this;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    this._drawEnvironment(ctx, canvas);
+    // 1. Background layer: sky, sun glow, distant clouds, sky-whale silhouettes
+    this._drawSky(ctx, canvas);
+    this._drawClouds(ctx, environment.clouds, 'far');
+    this._drawWhales(ctx, environment.whales, environment.time, 'far');
+    this._drawClouds(ctx, environment.clouds, 'mid');
+    this._drawWhales(ctx, environment.whales, environment.time, 'mid');
+
+    // 2. Midground layer: vertical shafts, floating platforms, stations, far-side targets
+    this._drawVerticalShafts(ctx, environment.shafts);
+    this._drawTargetIndicators(ctx, environment.targetIndicators, environment.time);
+    this._drawPlatforms(ctx, environment.platforms);
+    this._drawMeasurementStations(ctx, environment.stations, environment.time);
+
+    // 3. Foreground layer: player, aim reticle, HUD, and state overlays
     this._drawPlayer(ctx, state.player);
     this._drawAimReticle(ctx, input.pointer);
     this._drawHUD(ctx, state);
@@ -24,30 +37,191 @@ export class Renderer {
     }
   }
 
-  _drawEnvironment(ctx, canvas) {
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, CONFIG.WATERLINE_Y);
+  _drawSky(ctx, canvas) {
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
     skyGrad.addColorStop(0, CONFIG.COLORS.SKY_TOP);
-    skyGrad.addColorStop(1, CONFIG.COLORS.SKY_BOTTOM);
+    skyGrad.addColorStop(0.58, CONFIG.COLORS.SKY_MID);
+    skyGrad.addColorStop(1, CONFIG.COLORS.SKY_HORIZON);
     ctx.fillStyle = skyGrad;
-    ctx.fillRect(0, 0, canvas.width, CONFIG.WATERLINE_Y);
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    const waterGrad = ctx.createLinearGradient(0, CONFIG.WATERLINE_Y, 0, canvas.height);
-    waterGrad.addColorStop(0, CONFIG.COLORS.WATER_TOP);
-    waterGrad.addColorStop(1, CONFIG.COLORS.WATER_BOTTOM);
-    ctx.fillStyle = waterGrad;
-    ctx.fillRect(0, CONFIG.WATERLINE_Y, canvas.width, canvas.height - CONFIG.WATERLINE_Y);
+    // Warm atmospheric sun glow near horizon
+    const sunGrad = ctx.createRadialGradient(
+      canvas.width * 0.78,
+      canvas.height * 0.72,
+      20,
+      canvas.width * 0.78,
+      canvas.height * 0.72,
+      260
+    );
+    sunGrad.addColorStop(0, CONFIG.COLORS.SUN_GLOW);
+    sunGrad.addColorStop(1, 'rgba(255, 214, 153, 0)');
+    ctx.fillStyle = sunGrad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
 
-    ctx.strokeStyle = CONFIG.COLORS.WATERLINE;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, CONFIG.WATERLINE_Y);
-    ctx.lineTo(canvas.width, CONFIG.WATERLINE_Y);
-    ctx.stroke();
+  _drawClouds(ctx, clouds, layer) {
+    ctx.save();
+    ctx.fillStyle = layer === 'far' ? CONFIG.COLORS.CLOUD_FAR : CONFIG.COLORS.CLOUD_MID;
+    for (const c of clouds) {
+      if (c.layer !== layer) continue;
+      ctx.beginPath();
+      ctx.roundRect(c.x, c.y, c.width, c.height, c.height / 2);
+      ctx.arc(c.x + c.width * 0.3, c.y + 4, c.height * 0.55, 0, Math.PI * 2);
+      ctx.arc(c.x + c.width * 0.62, c.y - 2, c.height * 0.65, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  _drawWhales(ctx, whales, time, layer) {
+    for (const w of whales) {
+      if (w.layer !== layer) continue;
+      const bobY = Math.sin(time * 1.1 + w.bobOffset) * 6;
+      ctx.save();
+      ctx.translate(w.x, w.y + bobY);
+      ctx.scale(w.dir * w.scale, w.scale);
+      ctx.fillStyle = layer === 'far' ? CONFIG.COLORS.WHALE_FAR : CONFIG.COLORS.WHALE_MID;
+
+      // Streamlined sky-whale body silhouette
+      ctx.beginPath();
+      ctx.moveTo(-75, 0);
+      ctx.quadraticCurveTo(-30, -26, 35, -18);
+      ctx.quadraticCurveTo(75, -10, 88, 2);
+      ctx.quadraticCurveTo(65, 16, 15, 18);
+      ctx.quadraticCurveTo(-35, 18, -75, 0);
+      ctx.fill();
+
+      // Tail fluke
+      ctx.beginPath();
+      ctx.moveTo(-72, 0);
+      ctx.lineTo(-102, -16);
+      ctx.lineTo(-92, 0);
+      ctx.lineTo(-102, 14);
+      ctx.closePath();
+      ctx.fill();
+
+      // Dorsal fin
+      ctx.beginPath();
+      ctx.moveTo(-8, -19);
+      ctx.lineTo(-22, -32);
+      ctx.lineTo(4, -18);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }
+
+  _drawVerticalShafts(ctx, shafts) {
+    ctx.save();
+    for (const s of shafts) {
+      const height = s.bottomY - s.topY;
+      ctx.fillStyle = CONFIG.COLORS.SHAFT_BG;
+      ctx.fillRect(s.x, s.topY, s.width, height);
+
+      // Calibration tick lines inside shaft
+      ctx.strokeStyle = CONFIG.COLORS.SHAFT_GRID;
+      ctx.lineWidth = 1;
+      for (let y = s.topY + 20; y < s.bottomY; y += 28) {
+        ctx.beginPath();
+        ctx.moveTo(s.x + 6, y);
+        ctx.lineTo(s.x + s.width - 6, y);
+        ctx.stroke();
+      }
+
+      // Shaft side rails
+      ctx.strokeStyle = CONFIG.COLORS.SHAFT_FRAME;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(s.x, s.topY, s.width, height);
+    }
+    ctx.restore();
+  }
+
+  _drawPlatforms(ctx, platforms) {
+    ctx.save();
+    for (const p of platforms) {
+      // Main platform body
+      ctx.fillStyle = CONFIG.COLORS.PLATFORM_BODY;
+      ctx.beginPath();
+      ctx.roundRect(p.x, p.y, p.width, p.height, 4);
+      ctx.fill();
+
+      // Top brass/amber deck trim
+      ctx.fillStyle = CONFIG.COLORS.PLATFORM_TOP;
+      ctx.fillRect(p.x, p.y, p.width, 5);
+
+      // Subtle underside cyan trim
+      ctx.fillStyle = CONFIG.COLORS.PLATFORM_TRIM;
+      ctx.fillRect(p.x + 8, p.y + p.height - 3, p.width - 16, 2);
+    }
+    ctx.restore();
+  }
+
+  _drawMeasurementStations(ctx, stations, time) {
+    ctx.save();
+    for (const st of stations) {
+      // Station housing
+      ctx.fillStyle = CONFIG.COLORS.STATION_BODY;
+      ctx.fillRect(st.x, st.y, st.width, st.height);
+      ctx.strokeStyle = CONFIG.COLORS.STATION_ACCENT;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(st.x, st.y, st.width, st.height);
+
+      // Pulsing hypsometer beacon
+      const pulse = 0.55 + 0.45 * Math.sin(time * 3 + st.x);
+      ctx.fillStyle = `rgba(144, 224, 239, ${pulse.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(st.x + st.width / 2, st.y + 12, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Station label
+      ctx.fillStyle = CONFIG.COLORS.TEXT_PRIMARY;
+      ctx.font = '600 9px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(st.label, st.x + st.width / 2, st.y + st.height - 7);
+    }
+    ctx.restore();
+  }
+
+  _drawTargetIndicators(ctx, targets, time) {
+    ctx.save();
+    for (const t of targets) {
+      const pulse = 1 + 0.14 * Math.sin(time * 2.8 + t.phase);
+      const r = t.radius * pulse;
+
+      // Outer ring
+      ctx.strokeStyle = CONFIG.COLORS.TARGET_RING;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Inner beacon dot
+      ctx.fillStyle = CONFIG.COLORS.TARGET_GLOW;
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Far-side target code
+      ctx.fillStyle = CONFIG.COLORS.TEXT_MUTED;
+      ctx.font = '600 10px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(t.code, t.x, t.y - r - 6);
+    }
+    ctx.restore();
   }
 
   _drawPlayer(ctx, player) {
+    ctx.save();
     ctx.fillStyle = CONFIG.COLORS.PLAYER;
-    ctx.fillRect(player.x, player.y, player.width, player.height);
+    ctx.beginPath();
+    ctx.roundRect(player.x, player.y, player.width, player.height, 4);
+    ctx.fill();
+
+    ctx.fillStyle = CONFIG.COLORS.PLAYER_ACCENT;
+    ctx.fillRect(player.x + 6, player.y + 6, player.width - 12, 6);
+    ctx.restore();
   }
 
   _drawAimReticle(ctx, pointer) {
