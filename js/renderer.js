@@ -11,13 +11,16 @@ export class Renderer {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     // 1. Background layer: sky, sun glow, distant clouds, sky-whale silhouettes
-    this._drawSky(ctx, canvas);
-    this._drawClouds(ctx, environment.clouds, 'far');
+    this._drawSky(ctx, canvas, environment.palette);
+    this._drawClouds(ctx, environment.clouds, 'far', environment.palette);
     this._drawWhales(ctx, environment.whales, environment.time, 'far');
-    this._drawClouds(ctx, environment.clouds, 'mid');
+    this._drawClouds(ctx, environment.clouds, 'mid', environment.palette);
     this._drawWhales(ctx, environment.whales, environment.time, 'mid');
     if (state.level === 1) {
       this._drawFog(ctx, environment.fog, environment.time);
+    } else if (state.level === 2) {
+      this._drawLevelTwoLanes(ctx, environment.lanes);
+      this._drawCloudDocks(ctx, environment.cloudDocks);
     }
 
     // 2. Midground layer: vertical shafts, floating platforms, stations, far-side targets
@@ -57,11 +60,11 @@ export class Renderer {
     }
   }
 
-  _drawSky(ctx, canvas) {
+  _drawSky(ctx, canvas, palette) {
     const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
-    skyGrad.addColorStop(0, CONFIG.COLORS.SKY_TOP);
-    skyGrad.addColorStop(0.58, CONFIG.COLORS.SKY_MID);
-    skyGrad.addColorStop(1, CONFIG.COLORS.SKY_HORIZON);
+    skyGrad.addColorStop(0, palette.skyTop);
+    skyGrad.addColorStop(0.58, palette.skyMid);
+    skyGrad.addColorStop(1, palette.skyHorizon);
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -74,15 +77,15 @@ export class Renderer {
       canvas.height * 0.72,
       260
     );
-    sunGrad.addColorStop(0, CONFIG.COLORS.SUN_GLOW);
+    sunGrad.addColorStop(0,     palette.sunGlow);
     sunGrad.addColorStop(1, 'rgba(255, 214, 153, 0)');
     ctx.fillStyle = sunGrad;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
 
-  _drawClouds(ctx, clouds, layer) {
+  _drawClouds(ctx, clouds, layer, palette) {
     ctx.save();
-    ctx.fillStyle = layer === 'far' ? CONFIG.COLORS.CLOUD_FAR : CONFIG.COLORS.CLOUD_MID;
+    ctx.fillStyle = layer === 'far' ? palette.cloudFar : palette.cloudMid;
     for (const c of clouds) {
       if (c.layer !== layer) continue;
       ctx.beginPath();
@@ -90,6 +93,46 @@ export class Renderer {
       ctx.arc(c.x + c.width * 0.3, c.y + 4, c.height * 0.55, 0, Math.PI * 2);
       ctx.arc(c.x + c.width * 0.62, c.y - 2, c.height * 0.65, 0, Math.PI * 2);
       ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  _drawLevelTwoLanes(ctx, lanes) {
+    ctx.save();
+    for (const lane of lanes) {
+      ctx.fillStyle = 'rgba(125, 220, 218, 0.035)';
+      ctx.fillRect(lane.x, 70, lane.width, CONFIG.DOCK_DECK_Y - 70);
+      ctx.strokeStyle = 'rgba(175, 235, 230, 0.18)';
+      ctx.setLineDash([8, 10]);
+      ctx.lineWidth = 1;
+      ctx.strokeRect(lane.x, 70, lane.width, CONFIG.DOCK_DECK_Y - 70);
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(218, 244, 240, 0.62)';
+      ctx.font = '600 10px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(lane.label, lane.x + lane.width / 2, 88);
+    }
+    ctx.restore();
+  }
+
+  _drawCloudDocks(ctx, cloudDocks) {
+    ctx.save();
+    for (const dock of cloudDocks) {
+      ctx.fillStyle = dock.tint;
+      ctx.strokeStyle = 'rgba(226, 249, 246, 0.72)';
+      ctx.lineWidth = 1.5;
+
+      ctx.beginPath();
+      ctx.roundRect(dock.x, dock.y + dock.height * 0.34, dock.width, dock.height * 0.66, 20);
+      ctx.arc(dock.x + dock.width * 0.22, dock.y + dock.height * 0.42, dock.height * 0.36, Math.PI, 0);
+      ctx.arc(dock.x + dock.width * 0.48, dock.y + dock.height * 0.25, dock.height * 0.48, Math.PI, 0);
+      ctx.arc(dock.x + dock.width * 0.76, dock.y + dock.height * 0.43, dock.height * 0.34, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(58, 112, 132, 0.34)';
+      ctx.fillRect(dock.x + 14, dock.y + dock.height - 8, dock.width - 28, 4);
     }
     ctx.restore();
   }

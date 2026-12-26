@@ -14,7 +14,7 @@ state.canvasHeight = CONFIG.CANVAS_HEIGHT;
 const input = new InputManager(canvas);
 const collision = new CollisionSystem();
 const renderer = new Renderer(canvas);
-const environment = new Environment();
+const environment = new Environment(state.level);
 const tutorial = new TutorialSystem();
 
 let lastTimestamp = 0;
@@ -23,6 +23,7 @@ function update(dt) {
   if (state.is(GAME_STATES.MENU)) {
     if (input.wasKeyPressed('Enter') || input.pointer.justClicked) {
       state.startNewGame();
+      environment.setLevel(state.level);
       tutorial.reset();
     }
     return;
@@ -31,6 +32,7 @@ function update(dt) {
   if (state.is(GAME_STATES.GAME_OVER)) {
     if (input.wasKeyPressed('Enter') || input.pointer.justClicked) {
       state.startNewGame();
+      environment.setLevel(state.level);
       tutorial.reset();
     }
     return;
@@ -46,6 +48,7 @@ function update(dt) {
       } else {
         state.startNewGame();
       }
+      environment.setLevel(state.level);
       tutorial.reset();
     }
     return;
@@ -182,8 +185,9 @@ function update(dt) {
     environment.targetIndicators[environment.targetIndicators.length - 1];
   const targetElevation = (CONFIG.DOCK_DECK_Y - target.y) * CONFIG.ELEVATION_METERS_PER_PIXEL;
   state.measurement.targetElevation = targetElevation;
+  const targetShaftIndex = target.shaftIndex ?? state.measurement.activeTargetIndex;
   const isAligned =
-    shaftIndex === state.measurement.activeTargetIndex &&
+    shaftIndex === targetShaftIndex &&
     Math.hypot(hx - target.x, hy - target.y) <= 26;
   state.measurement.aligned = isAligned;
   state.measurement.feedbackTimer = Math.max(0, state.measurement.feedbackTimer - dt);
@@ -204,9 +208,9 @@ function update(dt) {
       const measuredElevation = Math.round(state.measurement.elevationDelta / 5) * 5;
       state.measurement.measuredElevation = measuredElevation;
 
-      if (shaftIndex !== state.measurement.activeTargetIndex) {
+      if (shaftIndex !== targetShaftIndex) {
         state.measurement.feedback =
-          `Incorrect — move the rig into Shaft ${state.measurement.activeTargetIndex + 1} beside ${target.code}.`;
+          `Incorrect — move the rig into Shaft ${targetShaftIndex + 1} beside ${target.code}.`;
         state.measurement.feedbackType = 'incorrect';
       } else if (!isAligned) {
         state.measurement.feedback =
