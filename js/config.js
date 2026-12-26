@@ -3,6 +3,7 @@ export const CONFIG = {
   CANVAS_HEIGHT: 540,
   MAX_DELTA_TIME: 0.05, // Clamp dt to 50ms to prevent physics spikes on tab switch
   DOCK_DECK_Y: 430,
+  ELEVATION_METERS_PER_PIXEL: 2.5,
   PLAYER: {
     WIDTH: 44,
     HEIGHT: 28,

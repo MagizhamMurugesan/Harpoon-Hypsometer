@@ -41,8 +41,12 @@ export class StateManager {
     this.measurement = {
       activeShaftIndex: -1,
       aligned: false,
-      progress: 0,
       elevationDelta: 0,
+      targetElevation: 0,
+      measuredElevation: null,
+      feedback: '',
+      feedbackType: '',
+      feedbackTimer: 0,
       completedTargets: new Set(),
     };
 
@@ -75,8 +79,12 @@ export class StateManager {
     this.hypsometer.isMeasuring = false;
     this.measurement.activeShaftIndex = -1;
     this.measurement.aligned = false;
-    this.measurement.progress = 0;
     this.measurement.elevationDelta = 0;
+    this.measurement.targetElevation = 0;
+    this.measurement.measuredElevation = null;
+    this.measurement.feedback = '';
+    this.measurement.feedbackType = '';
+    this.measurement.feedbackTimer = 0;
     this.measurement.completedTargets.clear();
     this.entities = [];
     this.setState(GAME_STATES.PLAYING);
