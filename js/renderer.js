@@ -589,13 +589,20 @@ export class Renderer {
       const elevation = Math.round(
         (CONFIG.DOCK_DECK_Y - target.y) * CONFIG.ELEVATION_METERS_PER_PIXEL
       );
-      const status = progress.completed
-        ? 'RECORDED'
-        : !environment.isTargetVisible(target)
-          ? 'OBSCURED'
-        : progress.attempts > 0
-          ? `${progress.attempts} ATTEMPT${progress.attempts === 1 ? '' : 'S'}`
-          : 'PENDING';
+      const targetVisible = environment.isTargetVisible(target);
+      let status = 'PENDING';
+      if (progress.completed) {
+        status = 'RECORDED';
+      } else if (!targetVisible) {
+        status = 'OBSCURED';
+      } else if (progress.attempts > 0) {
+        status = `${progress.attempts} ATTEMPT${progress.attempts === 1 ? '' : 'S'}`;
+      }
+      const statusColor = progress.completed
+        ? '#7bf1a8'
+        : targetVisible
+          ? CONFIG.COLORS.TEXT_MUTED
+          : '#ffd166';
 
       ctx.fillStyle = 'rgba(10, 28, 42, 0.78)';
       ctx.strokeStyle = progress.completed ? '#7bf1a8' : 'rgba(144, 224, 239, 0.72)';
@@ -609,7 +616,7 @@ export class Renderer {
       ctx.font = '700 11px system-ui, sans-serif';
       ctx.fillText(target.code, x + 9, y + 15);
       ctx.textAlign = 'right';
-      ctx.fillStyle = progress.completed ? '#7bf1a8' : CONFIG.COLORS.TEXT_MUTED;
+      ctx.fillStyle = statusColor;
       ctx.font = '600 10px system-ui, sans-serif';
       ctx.fillText(status, x + indicatorWidth - 9, y + 15);
       ctx.textAlign = 'left';
