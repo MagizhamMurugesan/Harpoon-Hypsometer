@@ -26,6 +26,9 @@ function restartMeasurementAttempt() {
   state.winch.tetherLength = CONFIG.WINCH.INITIAL_LENGTH;
   state.winch.reelAngle = 0;
   state.winch.tension = 0;
+  state.winch.isExtending = false;
+  state.winch.isRetracting = false;
+  state.winch.isStabilizing = false;
   state.winch.tensionWarning = false;
   state.winch.laneTransferBlocked = false;
   state.winch.isSnapped = false;
@@ -204,7 +207,6 @@ function update(dt) {
       : CONFIG.WINCH.MAX_SAFE_TENSION;
   const tensionRatio = state.winch.tension / maxSafeTension;
   state.winch.tensionWarning = tensionRatio >= 0.75;
-  audio.update(dt, tensionRatio);
   if (state.winch.tension >= maxSafeTension) {
     state.winch.isSnapped = true;
     state.winch.snapTimer = CONFIG.WINCH.SNAP_COOLDOWN;
@@ -319,6 +321,7 @@ function update(dt) {
         targetProgress.completed = true;
         state.measurement.canRetry = false;
         state.score += 100;
+        audio.playMeasurement();
         state.measurement.feedback = `Correct! ${target.code} elevation: ${targetElevation} m.`;
         state.measurement.feedbackType = 'correct';
         if (state.measurement.completedTargets.size >= environment.targetIndicators.length) {
@@ -339,6 +342,13 @@ function gameLoop(timestamp) {
 
   environment.update(dt, state.is(GAME_STATES.PLAYING));
   update(dt);
+  audio.update(dt, {
+    isPlaying: state.is(GAME_STATES.PLAYING),
+    winchMoving:
+      !state.winch.isSnapped && (state.winch.isRetracting || state.winch.isExtending),
+    isHeating: state.hypsometer.isHeating,
+    tensionWarning: state.winch.tensionWarning && !state.winch.isSnapped,
+  });
   renderer.render(state, input, environment, tutorial);
   input.endFrame();
 

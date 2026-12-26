@@ -32,7 +32,8 @@ export class Renderer {
       ctx,
       environment.targetIndicators,
       environment.time,
-      activeTarget.code
+      activeTarget.code,
+      state.measurement.completedTargets
     );
     if (state.level === 2) {
       this._drawVisibilityFog(ctx, environment.visibilityFog, environment.time);
@@ -121,7 +122,8 @@ export class Renderer {
   _drawVisibilityFog(ctx, fogBanks, time) {
     ctx.save();
     for (const bank of fogBanks) {
-      const driftY = Math.sin(time * 1.4 + bank.phase) * 4;
+      const driftX = Math.sin(time * 0.7 + bank.phase) * 10;
+      const driftY = Math.sin(time * 1.4 + bank.phase) * 5;
       const fogGrad = ctx.createLinearGradient(
         bank.x - bank.width / 2,
         0,
@@ -144,6 +146,20 @@ export class Renderer {
         Math.PI * 2
       );
       ctx.fill();
+
+      ctx.globalAlpha = 0.38;
+      ctx.beginPath();
+      ctx.ellipse(
+        bank.x + driftX,
+        bank.y + driftY + Math.sin(time * 0.9 + bank.phase) * 5,
+        bank.width * 0.34,
+        bank.height * 0.38,
+        0,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+      ctx.globalAlpha = 1;
     }
     ctx.restore();
   }
@@ -197,6 +213,33 @@ export class Renderer {
         Math.PI * 2
       );
       ctx.fill();
+
+      for (let wisp = 0; wisp < 2; wisp++) {
+        const phase = bank.phase + wisp * Math.PI;
+        const driftX = Math.sin(time * 0.28 + phase) * bank.width * 0.2;
+        const wispY = bank.y + Math.sin(time * 0.55 + phase) * bank.height * 0.22;
+        const wispGradient = ctx.createLinearGradient(
+          bank.x + driftX - bank.width * 0.25,
+          0,
+          bank.x + driftX + bank.width * 0.25,
+          0
+        );
+        wispGradient.addColorStop(0, 'rgba(214, 235, 244, 0)');
+        wispGradient.addColorStop(0.45, 'rgba(214, 235, 244, 0.075)');
+        wispGradient.addColorStop(1, 'rgba(214, 235, 244, 0)');
+        ctx.fillStyle = wispGradient;
+        ctx.beginPath();
+        ctx.ellipse(
+          bank.x + driftX,
+          wispY + driftY,
+          bank.width * 0.32,
+          bank.height * 0.34,
+          0,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+      }
     }
     ctx.restore();
   }
@@ -311,28 +354,59 @@ export class Renderer {
     ctx.restore();
   }
 
-  _drawTargetIndicators(ctx, targets, time, activeCode) {
+  _drawTargetIndicators(ctx, targets, time, activeCode, completedTargets) {
     ctx.save();
     for (const t of targets) {
-      ctx.globalAlpha = t.code === activeCode ? 1 : 0.28;
+      const isCompleted = completedTargets.has(t.code);
+      const isActive = t.code === activeCode;
+      ctx.globalAlpha = isCompleted || isActive ? 1 : 0.38;
       const pulse = 1 + 0.14 * Math.sin(time * 2.8 + t.phase);
       const r = t.radius * pulse;
+      const glowRgb = isCompleted ? '123, 241, 168' : isActive ? '72, 202, 228' : '255, 209, 102';
+      const glow = ctx.createRadialGradient(t.x, t.y, 2, t.x, t.y, r * 2.5);
+      glow.addColorStop(0, `rgba(${glowRgb}, ${isCompleted || isActive ? 0.42 : 0.18})`);
+      glow.addColorStop(1, `rgba(${glowRgb}, 0)`);
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, r * 2.5, 0, Math.PI * 2);
+      ctx.fill();
 
       // Outer ring
-      ctx.strokeStyle = CONFIG.COLORS.TARGET_RING;
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = isCompleted ? '#7bf1a8' : isActive ? '#90e0ef' : CONFIG.COLORS.TARGET_RING;
+      ctx.lineWidth = isActive || isCompleted ? 2.5 : 2;
       ctx.beginPath();
       ctx.arc(t.x, t.y, r, 0, Math.PI * 2);
       ctx.stroke();
 
       // Inner beacon dot
-      ctx.fillStyle = CONFIG.COLORS.TARGET_GLOW;
+      ctx.fillStyle = isCompleted ? '#7bf1a8' : isActive ? '#48cae4' : CONFIG.COLORS.TARGET_GLOW;
       ctx.beginPath();
-      ctx.arc(t.x, t.y, 4.5, 0, Math.PI * 2);
+      ctx.arc(t.x, t.y, isActive || isCompleted ? 5.5 : 4.5, 0, Math.PI * 2);
       ctx.fill();
 
+      if (isCompleted) {
+        const successPulse = 1 + 0.12 * Math.sin(time * 5 + t.phase);
+        ctx.strokeStyle = `rgba(123, 241, 168, ${0.62 + 0.2 * Math.sin(time * 5 + t.phase)})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, r * 1.65 * successPulse, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let spark = 0; spark < 4; spark++) {
+          const angle = time * 1.4 + t.phase + (spark * Math.PI) / 2;
+          ctx.beginPath();
+          ctx.arc(
+            t.x + Math.cos(angle) * r * 1.95,
+            t.y + Math.sin(angle) * r * 1.95,
+            1.6,
+            0,
+            Math.PI * 2
+          );
+          ctx.fill();
+        }
+      }
+
       // Far-side target code
-      ctx.fillStyle = CONFIG.COLORS.TEXT_MUTED;
+      ctx.fillStyle = isCompleted ? '#b7ffd0' : CONFIG.COLORS.TEXT_MUTED;
       ctx.font = '600 10px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(t.code, t.x, t.y - r - 6);
