@@ -13,6 +13,9 @@ export class InputManager {
 
     this._onKeyDown = (e) => {
       onUserInteraction();
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+        e.preventDefault();
+      }
       if (!this.keys.has(e.code)) {
         this.justPressed.add(e.code);
       }

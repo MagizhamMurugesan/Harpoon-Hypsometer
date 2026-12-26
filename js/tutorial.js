@@ -2,10 +2,10 @@ export class TutorialSystem {
   constructor() {
     this.step = 0;
     this.messages = [
-      'FIRST ELEVATION CHALLENGE: Move left with A / D (or Arrow keys) into Shaft 1 for T1.',
-      'Heat the barometric tube: press H and watch its temperature gauge until READY.',
-      'Operate the winch: S / Down pays out toward T1; W / Up reels in. Hold SHIFT to steady the hypsometer.',
-      'Align with T1 at 745 m, then press SPACE or click to measure once the tube is READY.',
+      'FIRST ELEVATION CHALLENGE: Move with A / D into Shaft 1 for T1.',
+      'Heat the barometric tube: press SPACE or click HEAT; watch its gauge until READY.',
+      'Operate the winch: S / Down pays out; W / Up reels in. Hold SHIFT to steady the hypsometer.',
+      'Align with T1 at 745 m, then press E or click MEASURE once the tube is READY.',
       'T1 calibrated! Continue through Shafts 2 and 3 to record T2 and T3.',
     ];
   }

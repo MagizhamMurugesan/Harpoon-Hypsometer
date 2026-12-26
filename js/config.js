@@ -17,6 +17,10 @@ export const CONFIG = {
     width: 300,
     height: 44,
   },
+  HUD_BUTTONS: {
+    HEAT: { x: 16, y: 84, width: 108, height: 26 },
+    MEASURE: { x: 836, y: 84, width: 108, height: 26 },
+  },
   BAROMETRIC_TUBE: {
     AMBIENT_TEMPERATURE_C: 20,
     READY_TEMPERATURE_C: 100,

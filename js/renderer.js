@@ -58,9 +58,10 @@ export class Renderer {
     } else if (state.is(GAME_STATES.GAME_OVER)) {
       this._drawGameOverScreen(ctx, canvas, state);
     } else if (state.is(GAME_STATES.MENU)) {
-      this._drawOverlay(ctx, canvas, 'HARPOON HYPSOMETER', 'Press ENTER or Click to Launch');
+      this._drawOverlay(ctx, canvas, 'HARPOON HYPSOMETER', 'Press ENTER or click to launch');
+      this._drawIntroControls(ctx, canvas);
     } else if (state.is(GAME_STATES.PAUSED)) {
-      this._drawOverlay(ctx, canvas, 'PAUSED', 'Press ESC or P to Resume');
+      this._drawOverlay(ctx, canvas, 'PAUSED', 'Press ESC or click to resume');
     }
   }
 
@@ -675,12 +676,52 @@ export class Renderer {
       70
     );
 
+    const heatButton = CONFIG.HUD_BUTTONS.HEAT;
+    const measureButton = CONFIG.HUD_BUTTONS.MEASURE;
+    const heatHovered =
+      input.pointer.x >= heatButton.x &&
+      input.pointer.x <= heatButton.x + heatButton.width &&
+      input.pointer.y >= heatButton.y &&
+      input.pointer.y <= heatButton.y + heatButton.height;
+    const measureHovered =
+      input.pointer.x >= measureButton.x &&
+      input.pointer.x <= measureButton.x + measureButton.width &&
+      input.pointer.y >= measureButton.y &&
+      input.pointer.y <= measureButton.y + measureButton.height;
+    this._drawHudButton(
+      ctx,
+      heatButton,
+      tube.isReady ? 'TUBE READY' : tube.isHeating ? 'HEATING...' : 'SPACE · HEAT',
+      tube.isReady,
+      heatHovered
+    );
+    this._drawHudButton(
+      ctx,
+      measureButton,
+      'E · MEASURE',
+      tube.isReady && state.measurement.aligned && state.measurement.targetVisible,
+      measureHovered
+    );
+    const retryButton = CONFIG.ATTEMPT_RETRY_BUTTON;
+    const retryHovered =
+      input.pointer.x >= retryButton.x &&
+      input.pointer.x <= retryButton.x + retryButton.width &&
+      input.pointer.y >= retryButton.y &&
+      input.pointer.y <= retryButton.y + retryButton.height;
+    this.canvas.style.cursor =
+      state.is(GAME_STATES.PLAYING) && (heatHovered || measureHovered || retryHovered)
+        ? 'pointer'
+        : 'crosshair';
+
     this._drawTargetProgress(ctx, state, environment);
 
     let statusText = `MOVE TO SHAFT ${targetShaftIndex + 1}  ·  ${target.code}`;
     let statusColor = CONFIG.COLORS.TEXT_MUTED;
     if (state.winch.isSnapped) {
-      statusText = 'CABLE SNAPPED — RESET THE MEASUREMENT ATTEMPT';
+      statusText =
+        state.level === 2
+          ? 'CABLE SNAPPED — CLICK RETRY OR PRESS R TO RESTART LEVEL'
+          : 'CABLE SNAPPED — PRESS R TO RESTART LEVEL';
       statusColor = '#ff6b6b';
     } else if (state.winch.tensionWarning) {
       statusText = 'CABLE DANGER — RETRACT OR HOLD SHIFT TO STEADY';
@@ -690,8 +731,8 @@ export class Renderer {
       statusColor = '#ffd166';
     } else if (state.measurement.activeShaftIndex === targetShaftIndex && state.measurement.aligned) {
       statusText = state.hypsometer.isReady
-        ? `${target.code} ALIGNED — PRESS SPACE OR CLICK TO MEASURE`
-        : `${target.code} ALIGNED — HEAT THE TUBE TO MEASURE`;
+        ? `${target.code} ALIGNED — PRESS E OR CLICK MEASURE`
+        : `${target.code} ALIGNED — PRESS SPACE OR CLICK HEAT`;
       statusColor = state.hypsometer.isReady ? '#ffd166' : '#48cae4';
     } else if (state.measurement.activeShaftIndex === targetShaftIndex) {
       statusText = `IN SHAFT ${targetShaftIndex + 1} — OPERATE WINCH TO ALIGN ${target.code}`;
@@ -738,6 +779,24 @@ export class Renderer {
     ctx.stroke();
   }
 
+  _drawHudButton(ctx, button, label, isActive, isHovered) {
+    ctx.fillStyle = isHovered
+      ? 'rgba(255, 209, 102, 0.92)'
+      : isActive
+        ? 'rgba(25, 82, 71, 0.96)'
+        : 'rgba(18, 45, 65, 0.96)';
+    ctx.strokeStyle = isHovered ? '#fff1c1' : isActive ? '#7bf1a8' : '#90e0ef';
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.roundRect(button.x, button.y, button.width, button.height, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = isHovered ? '#102030' : CONFIG.COLORS.TEXT_PRIMARY;
+    ctx.font = '700 9px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, button.x + button.width / 2, button.y + 17);
+  }
+
   _drawAttemptRetryButton(ctx, input, isSnapped) {
     const button = CONFIG.ATTEMPT_RETRY_BUTTON;
     const isHovered =
@@ -756,11 +815,7 @@ export class Renderer {
     ctx.fillStyle = '#f8fafc';
     ctx.font = '700 13px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(
-      isSnapped ? 'RESET MEASUREMENT ATTEMPT (R)' : 'RETRY MEASUREMENT (R)',
-      this.canvas.width / 2,
-      button.y + 27
-    );
+    ctx.fillText(isSnapped ? 'RESET MEASUREMENT ATTEMPT' : 'RETRY MEASUREMENT', this.canvas.width / 2, button.y + 27);
   }
 
   _drawTargetProgress(ctx, state, environment) {
@@ -912,7 +967,7 @@ export class Renderer {
       canvas.width / 2,
       312
     );
-    ctx.fillText('Press ENTER or click to retry', canvas.width / 2, 350);
+    ctx.fillText('Press ENTER or click for a new run; press R to restart this level', canvas.width / 2, 350);
     ctx.restore();
   }
 
@@ -952,6 +1007,30 @@ export class Renderer {
     ctx.fillStyle = CONFIG.COLORS.TEXT_MUTED;
     ctx.font = '500 18px system-ui, sans-serif';
     ctx.fillText(subtitle, canvas.width / 2, canvas.height / 2 + 28);
+    ctx.restore();
+  }
+
+  _drawIntroControls(ctx, canvas) {
+    const controls = [
+      'A / D (or arrows)  Move the winch horizontally',
+      'W  Reel in / retract; S  Pay out / extend the tether',
+      'SPACE  Heat the barometric tube',
+      'E  Measure when aligned and ready',
+      'Mouse  Click the HEAT and MEASURE buttons',
+      'R  Restart the current level',
+      'ESC / P  Pause; click to resume',
+    ];
+
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#90e0ef';
+    ctx.font = '700 13px system-ui, sans-serif';
+    ctx.fillText('CONTROLS', canvas.width / 2, 344);
+    ctx.fillStyle = CONFIG.COLORS.TEXT_PRIMARY;
+    ctx.font = '500 12px system-ui, sans-serif';
+    for (let i = 0; i < controls.length; i++) {
+      ctx.fillText(controls[i], canvas.width / 2, 366 + i * 19);
+    }
     ctx.restore();
   }
 }

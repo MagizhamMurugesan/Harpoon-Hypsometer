@@ -43,6 +43,14 @@ function restartMeasurementAttempt() {
 }
 
 function update(dt) {
+  if (!state.is(GAME_STATES.MENU) && input.wasKeyPressed('KeyR')) {
+    state.restartLevel();
+    environment.setLevel(state.level);
+    state.configureTargets(environment.targetIndicators);
+    tutorial.reset();
+    return;
+  }
+
   if (state.is(GAME_STATES.MENU)) {
     if (input.wasKeyPressed('Enter') || input.pointer.justClicked) {
       state.startNewGame();
@@ -84,6 +92,11 @@ function update(dt) {
     state.togglePause();
   }
 
+  if (state.is(GAME_STATES.PAUSED) && input.pointer.justClicked) {
+    state.togglePause();
+    return;
+  }
+
   if (!state.is(GAME_STATES.PLAYING)) {
     return;
   }
@@ -101,16 +114,18 @@ function update(dt) {
   const retryButtonClicked =
     input.pointer.justClicked &&
     CollisionSystem.pointInRect(input.pointer.x, input.pointer.y, CONFIG.ATTEMPT_RETRY_BUTTON);
-  if (
-    state.level === 2 &&
-    state.measurement.canRetry &&
-    (input.wasKeyPressed('KeyR') || retryButtonClicked)
-  ) {
+  if (state.level === 2 && state.measurement.canRetry && retryButtonClicked) {
     restartMeasurementAttempt();
     return;
   }
 
-  if (input.wasKeyPressed('KeyH') && !state.hypsometer.isReady) {
+  const heatButtonClicked =
+    input.pointer.justClicked &&
+    CollisionSystem.pointInRect(input.pointer.x, input.pointer.y, CONFIG.HUD_BUTTONS.HEAT);
+  if (
+    (input.wasKeyPressed('Space') || input.wasKeyPressed('KeyH') || heatButtonClicked) &&
+    !state.hypsometer.isReady
+  ) {
     state.hypsometer.isHeating = true;
   }
   if (state.hypsometer.isHeating) {
@@ -234,7 +249,14 @@ function update(dt) {
     (CONFIG.WINCH.MAX_LENGTH - CONFIG.WINCH.MIN_LENGTH);
   state.hypsometer.barometricLevel = 0.15 + normDepth * 0.85;
   state.hypsometer.isMeasuring =
-    state.hypsometer.isReady && (input.isKeyDown('Space') || input.pointer.isDown);
+    state.hypsometer.isReady &&
+    (input.isKeyDown('KeyE') ||
+      (input.pointer.isDown &&
+        CollisionSystem.pointInRect(
+          input.pointer.x,
+          input.pointer.y,
+          CONFIG.HUD_BUTTONS.MEASURE
+        )));
 
   // Each calibrated target maps to its corresponding shaft.
   const hx = state.hypsometer.x;
@@ -285,7 +307,10 @@ function update(dt) {
     state.measurement.feedbackType = '';
   }
 
-  const attemptedMeasurement = input.wasKeyPressed('Space') || input.pointer.justClicked;
+  const measureButtonClicked =
+    input.pointer.justClicked &&
+    CollisionSystem.pointInRect(input.pointer.x, input.pointer.y, CONFIG.HUD_BUTTONS.MEASURE);
+  const attemptedMeasurement = input.wasKeyPressed('KeyE') || measureButtonClicked;
   if (attemptedMeasurement && !state.measurement.completedTargets.has(target.code)) {
     state.measurement.feedbackTimer = 3.5;
 
@@ -293,7 +318,7 @@ function update(dt) {
       state.measurement.feedback = `${target.code} is obscured by fog — wait for a clear window.`;
       state.measurement.feedbackType = 'incorrect';
     } else if (!state.hypsometer.isReady) {
-      state.measurement.feedback = 'Tube not ready — press H to heat it before measuring.';
+      state.measurement.feedback = 'Tube not ready — press SPACE or click HEAT before measuring.';
       state.measurement.feedbackType = 'incorrect';
     } else {
       state.measurement.attempts += 1;

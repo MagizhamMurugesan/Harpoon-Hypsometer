@@ -6,6 +6,8 @@ export class StateManager {
     this.level = 1;
     this.score = 0;
     this.lives = 3;
+    this.levelStartScore = this.score;
+    this.levelStartLives = this.lives;
     this.gameOverReason = '';
     this.altitude = 0; // Hypsometer reading (meters)
     this.elapsedTime = 0;
@@ -76,6 +78,8 @@ export class StateManager {
     this.level = 1;
     this.score = 0;
     this.lives = 3;
+    this.levelStartScore = this.score;
+    this.levelStartLives = this.lives;
     this.gameOverReason = '';
     this._resetLevelProgress();
   }
@@ -94,6 +98,14 @@ export class StateManager {
       throw new Error('Cannot advance before completing the current level.');
     }
     this.level += 1;
+    this.levelStartScore = this.score;
+    this.levelStartLives = this.lives;
+    this._resetLevelProgress();
+  }
+
+  restartLevel() {
+    this.score = this.levelStartScore;
+    this.lives = this.levelStartLives;
     this._resetLevelProgress();
   }
 
