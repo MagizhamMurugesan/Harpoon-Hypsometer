@@ -6,7 +6,7 @@ export class Renderer {
     this.ctx = canvas.getContext('2d');
   }
 
-  render(state, input, environment) {
+  render(state, input, environment, tutorial) {
     const { ctx, canvas } = this;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -31,6 +31,9 @@ export class Renderer {
     this._drawBarometricTube(ctx, state.player, state.hypsometer);
     this._drawAimReticle(ctx, input.pointer);
     this._drawHUD(ctx, state);
+    if (tutorial && state.is(GAME_STATES.PLAYING)) {
+      this._drawTutorialBanner(ctx, canvas, tutorial.getCurrentMessage());
+    }
 
     if (state.is(GAME_STATES.MENU)) {
       this._drawOverlay(ctx, canvas, 'HARPOON HYPSOMETER', 'Press ENTER or Click to Launch');
@@ -380,6 +383,29 @@ export class Renderer {
     ctx.strokeStyle = '#90e0ef';
     ctx.lineWidth = 1;
     ctx.strokeRect(barX, barY, barW, barH);
+    ctx.restore();
+  }
+
+  _drawTutorialBanner(ctx, canvas, message) {
+    if (!message) return;
+    const bannerW = 760;
+    const bannerH = 34;
+    const x = canvas.width / 2 - bannerW / 2;
+    const y = canvas.height - 48;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(10, 20, 40, 0.82)';
+    ctx.strokeStyle = '#48cae4';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(x, y, bannerW, bannerH, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '500 14px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(message, canvas.width / 2, y + 22);
     ctx.restore();
   }
 

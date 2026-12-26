@@ -4,6 +4,7 @@ import { InputManager } from './input.js';
 import { CollisionSystem } from './collision.js';
 import { Renderer } from './renderer.js';
 import { Environment } from './environment.js';
+import { TutorialSystem } from './tutorial.js';
 
 const canvas = document.getElementById('game-canvas');
 const state = new StateManager();
@@ -14,6 +15,7 @@ const input = new InputManager(canvas);
 const collision = new CollisionSystem();
 const renderer = new Renderer(canvas);
 const environment = new Environment();
+const tutorial = new TutorialSystem();
 
 let lastTimestamp = 0;
 
@@ -21,6 +23,7 @@ function update(dt) {
   if (state.is(GAME_STATES.MENU)) {
     if (input.wasKeyPressed('Enter') || input.pointer.justClicked) {
       state.startNewGame();
+      tutorial.reset();
     }
     return;
   }
@@ -28,6 +31,7 @@ function update(dt) {
   if (state.is(GAME_STATES.GAME_OVER)) {
     if (input.wasKeyPressed('Enter') || input.pointer.justClicked) {
       state.startNewGame();
+      tutorial.reset();
     }
     return;
   }
@@ -60,7 +64,8 @@ function update(dt) {
       state.hypsometer.swayAngle = 0;
       state.hypsometer.swayVel = 0;
     }
-    collision.update(state);
+    tutorial.update(state);
+  collision.update(state);
     return;
   }
 
@@ -103,7 +108,8 @@ function update(dt) {
     if (state.lives <= 0) {
       state.setState(GAME_STATES.GAME_OVER);
     }
-    collision.update(state);
+    tutorial.update(state);
+  collision.update(state);
     return;
   }
 
@@ -157,6 +163,7 @@ function update(dt) {
   }
   state.measurement.aligned = isAligned;
 
+  tutorial.update(state);
   collision.update(state);
 }
 
@@ -167,7 +174,7 @@ function gameLoop(timestamp) {
 
   update(dt);
   environment.update(dt);
-  renderer.render(state, input, environment);
+  renderer.render(state, input, environment, tutorial);
   input.endFrame();
 
   requestAnimationFrame(gameLoop);

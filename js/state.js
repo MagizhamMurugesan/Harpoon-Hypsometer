@@ -3,6 +3,7 @@ import { CONFIG, GAME_STATES } from './config.js';
 export class StateManager {
   constructor() {
     this.current = GAME_STATES.MENU;
+    this.level = 1;
     this.score = 0;
     this.lives = 3;
     this.altitude = 0; // Hypsometer reading (meters)
