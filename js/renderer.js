@@ -473,6 +473,7 @@ export class Renderer {
     const target =
       environment.targetIndicators[state.measurement.activeTargetIndex] ||
       environment.targetIndicators[environment.targetIndicators.length - 1];
+    const targetShaftIndex = target.shaftIndex ?? state.measurement.activeTargetIndex;
     const targetElevation =
       (CONFIG.DOCK_DECK_Y - target.y) * CONFIG.ELEVATION_METERS_PER_PIXEL;
     const liveReading = Math.round(state.measurement.elevationDelta / 5) * 5;
@@ -482,19 +483,18 @@ export class Renderer {
     ctx.fillText(`Live reading: ${liveReading} m`, this.canvas.width - 16, 28);
     ctx.fillText(`${target.code} target: ${targetElevation} m`, this.canvas.width - 16, 50);
 
-    let statusText = `MOVE THE RIG INTO SHAFT ${state.measurement.activeTargetIndex + 1}`;
+    let statusText = `MOVE THE RIG INTO SHAFT ${targetShaftIndex + 1}`;
     let statusColor = '#94a3b8';
     if (
-      state.measurement.activeShaftIndex === state.measurement.activeTargetIndex &&
+      state.measurement.activeShaftIndex === targetShaftIndex &&
       state.measurement.aligned
     ) {
       statusText = state.hypsometer.isReady
         ? `${target.code} ALIGNED — PRESS SPACE OR CLICK TO MEASURE`
         : `${target.code} ALIGNED — HEAT THE TUBE TO MEASURE`;
       statusColor = state.hypsometer.isReady ? '#ffd166' : '#48cae4';
-    } else if (state.measurement.activeShaftIndex === state.measurement.activeTargetIndex) {
-      statusText =
-        `IN SHAFT ${state.measurement.activeTargetIndex + 1} — OPERATE WINCH TO ALIGN ${target.code}`;
+    } else if (state.measurement.activeShaftIndex === targetShaftIndex) {
+      statusText = `IN SHAFT ${targetShaftIndex + 1} — OPERATE WINCH TO ALIGN ${target.code}`;
       statusColor = '#48cae4';
     }
 
