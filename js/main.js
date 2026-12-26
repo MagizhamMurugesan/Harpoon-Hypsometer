@@ -88,8 +88,23 @@ function update(dt) {
   if (input.isKeyDown('ArrowLeft') || input.isKeyDown('KeyA')) moveDir -= 1;
   if (input.isKeyDown('ArrowRight') || input.isKeyDown('KeyD')) moveDir += 1;
 
+  const previousPlayerCenter = state.player.x + state.player.width / 2;
   state.player.vx = moveDir * CONFIG.PLAYER.SPEED;
   state.player.x += state.player.vx * dt;
+  state.winch.laneTransferBlocked = false;
+  const laneDivider = CONFIG.CANVAS_WIDTH / 2;
+  const currentPlayerCenter = state.player.x + state.player.width / 2;
+  const crossedLaneDivider =
+    (previousPlayerCenter < laneDivider && currentPlayerCenter >= laneDivider) ||
+    (previousPlayerCenter >= laneDivider && currentPlayerCenter < laneDivider);
+  if (
+    state.level === 2 &&
+    crossedLaneDivider &&
+    state.winch.tetherLength > CONFIG.WINCH.LEVEL_TWO_LANE_TRANSFER_LENGTH
+  ) {
+    state.player.x = laneDivider - state.player.width / 2;
+    state.winch.laneTransferBlocked = true;
+  }
 
   // Handle snapped cable recovery
   if (state.winch.isSnapped) {
@@ -115,9 +130,16 @@ function update(dt) {
   state.winch.isExtending = reelDir > 0;
   state.winch.isStabilizing = input.isKeyDown('ShiftLeft') || input.isKeyDown('ShiftRight');
 
+  const minTetherLength =
+    state.level === 2 ? CONFIG.WINCH.LEVEL_TWO_MIN_LENGTH : CONFIG.WINCH.MIN_LENGTH;
+  const maxTetherLength =
+    state.level === 2 ? CONFIG.WINCH.LEVEL_TWO_MAX_LENGTH : CONFIG.WINCH.MAX_LENGTH;
   state.winch.tetherLength = Math.min(
-    CONFIG.WINCH.MAX_LENGTH,
-    Math.max(CONFIG.WINCH.MIN_LENGTH, state.winch.tetherLength + reelDir * CONFIG.WINCH.REEL_SPEED * dt)
+    maxTetherLength,
+    Math.max(
+      minTetherLength,
+      state.winch.tetherLength + reelDir * CONFIG.WINCH.REEL_SPEED * dt
+    )
   );
   state.winch.reelAngle += reelDir * 5.5 * dt;
 
@@ -132,12 +154,16 @@ function update(dt) {
   // Cable tension calculation & snap check
   const speedFactor = Math.abs(moveDir) * 0.32;
   const swayFactor = Math.min(0.55, Math.abs(state.hypsometer.swayAngle) * 1.9);
-  const lengthFactor = (state.winch.tetherLength / CONFIG.WINCH.MAX_LENGTH) * 0.28;
+  const lengthFactor = (state.winch.tetherLength / maxTetherLength) * 0.28;
   const reelFactor = reelDir !== 0 ? 0.14 : 0;
   const targetTension = speedFactor + swayFactor + lengthFactor + reelFactor;
   state.winch.tension += (targetTension - state.winch.tension) * Math.min(1, 6 * dt);
 
-  if (state.winch.tension >= CONFIG.WINCH.MAX_SAFE_TENSION) {
+  const maxSafeTension =
+    state.level === 2
+      ? CONFIG.WINCH.LEVEL_TWO_MAX_SAFE_TENSION
+      : CONFIG.WINCH.MAX_SAFE_TENSION;
+  if (state.winch.tension >= maxSafeTension) {
     state.winch.isSnapped = true;
     state.winch.snapTimer = CONFIG.WINCH.SNAP_COOLDOWN;
     state.lives -= 1;
@@ -196,9 +222,13 @@ function update(dt) {
   const targetElevation = (CONFIG.DOCK_DECK_Y - target.y) * CONFIG.ELEVATION_METERS_PER_PIXEL;
   state.measurement.targetElevation = targetElevation;
   const targetShaftIndex = target.shaftIndex ?? state.measurement.activeTargetIndex;
+  const alignmentRadius =
+    state.level === 2
+      ? CONFIG.WINCH.LEVEL_TWO_ALIGNMENT_RADIUS
+      : 26;
   const isAligned =
     shaftIndex === targetShaftIndex &&
-    Math.hypot(hx - target.x, hy - target.y) <= 26;
+    Math.hypot(hx - target.x, hy - target.y) <= alignmentRadius;
   state.measurement.aligned = isAligned;
   state.measurement.feedbackTimer = Math.max(0, state.measurement.feedbackTimer - dt);
   if (state.measurement.feedbackTimer === 0) {

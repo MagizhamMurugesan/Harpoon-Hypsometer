@@ -433,8 +433,12 @@ export class Renderer {
     ctx.textAlign = 'left';
     ctx.fillText(`Score: ${state.score}`, 16, 28);
     ctx.fillText(`Lives: ${state.lives}`, 16, 50);
-    const tensionPct = Math.min(100, Math.round(state.winch.tension * 100));
-    ctx.fillStyle = state.winch.tension > 0.75 ? '#ff6b6b' : CONFIG.COLORS.TEXT_MUTED;
+    const maxSafeTension =
+      state.level === 2
+        ? CONFIG.WINCH.LEVEL_TWO_MAX_SAFE_TENSION
+        : CONFIG.WINCH.MAX_SAFE_TENSION;
+    const tensionPct = Math.min(100, Math.round((state.winch.tension / maxSafeTension) * 100));
+    ctx.fillStyle = tensionPct >= 75 ? '#ff6b6b' : CONFIG.COLORS.TEXT_MUTED;
     ctx.fillText(`Tension: ${tensionPct}%${state.winch.isSnapped ? ' (SNAPPED)' : ''}`, 16, 72);
 
     const tube = state.hypsometer;
@@ -504,6 +508,16 @@ export class Renderer {
 
     if (state.level === 2) {
       this._drawTargetProgress(ctx, state, environment);
+      ctx.fillStyle = state.winch.laneTransferBlocked ? '#ffd166' : CONFIG.COLORS.TEXT_MUTED;
+      ctx.font = '600 11px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(
+        state.winch.laneTransferBlocked
+          ? 'RETRACT THE TETHER BELOW 132 TO CROSS LANES'
+          : 'LANE TRANSFER: RETRACT THE TETHER BELOW 132',
+        this.canvas.width / 2,
+        116
+      );
     }
 
     if (state.measurement.feedback) {

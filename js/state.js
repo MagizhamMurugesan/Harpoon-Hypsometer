@@ -24,6 +24,7 @@ export class StateManager {
       isRetracting: false,
       isStabilizing: false,
       tension: 0, // 0..1+
+      laneTransferBlocked: false,
       isSnapped: false,
       snapTimer: 0,
     };
@@ -101,6 +102,7 @@ export class StateManager {
     this.winch.isRetracting = false;
     this.winch.isStabilizing = false;
     this.winch.tension = 0;
+    this.winch.laneTransferBlocked = false;
     this.winch.isSnapped = false;
     this.winch.snapTimer = 0;
     this.hypsometer.swayAngle = 0;
