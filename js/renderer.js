@@ -16,6 +16,9 @@ export class Renderer {
     this._drawWhales(ctx, environment.whales, environment.time, 'far');
     this._drawClouds(ctx, environment.clouds, 'mid');
     this._drawWhales(ctx, environment.whales, environment.time, 'mid');
+    if (state.level === 1) {
+      this._drawFog(ctx, environment.fog, environment.time);
+    }
 
     // 2. Midground layer: vertical shafts, floating platforms, stations, far-side targets
     this._drawVerticalShafts(ctx, environment.shafts);
@@ -76,6 +79,37 @@ export class Renderer {
       ctx.roundRect(c.x, c.y, c.width, c.height, c.height / 2);
       ctx.arc(c.x + c.width * 0.3, c.y + 4, c.height * 0.55, 0, Math.PI * 2);
       ctx.arc(c.x + c.width * 0.62, c.y - 2, c.height * 0.65, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  _drawFog(ctx, fogBanks, time) {
+    ctx.save();
+    for (const bank of fogBanks) {
+      const driftY = Math.sin(time * 0.35 + bank.phase) * 5;
+      const gradient = ctx.createLinearGradient(
+        bank.x - bank.width / 2,
+        0,
+        bank.x + bank.width / 2,
+        0
+      );
+      gradient.addColorStop(0, 'rgba(214, 235, 244, 0)');
+      gradient.addColorStop(0.35, 'rgba(214, 235, 244, 0.08)');
+      gradient.addColorStop(0.65, 'rgba(214, 235, 244, 0.08)');
+      gradient.addColorStop(1, 'rgba(214, 235, 244, 0)');
+
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.ellipse(
+        bank.x,
+        bank.y + driftY,
+        bank.width / 2,
+        bank.height / 2,
+        0,
+        0,
+        Math.PI * 2
+      );
       ctx.fill();
     }
     ctx.restore();

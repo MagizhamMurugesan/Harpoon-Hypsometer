@@ -14,6 +14,12 @@ export class Environment {
       { x: 840, y: 175, width: 180, height: 42, speed: 16, layer: 'mid' },
     ];
 
+    this.fog = [
+      { x: 100, y: 218, width: 420, height: 48, speed: 4, phase: 0.3 },
+      { x: 500, y: 302, width: 520, height: 56, speed: -3, phase: 1.8 },
+      { x: 880, y: 248, width: 400, height: 44, speed: 3.5, phase: 3.2 },
+    ];
+
     // Sky-whale silhouettes gliding across the background
     this.whales = [
       { x: 180, y: 120, scale: 0.75, speed: 14, dir: 1, bobOffset: 0.4, layer: 'far' },
@@ -57,6 +63,15 @@ export class Environment {
       cloud.x += cloud.speed * dt;
       if (cloud.x - 40 > CONFIG.CANVAS_WIDTH) {
         cloud.x = -cloud.width - 40;
+      }
+    }
+
+    for (const bank of this.fog) {
+      bank.x += bank.speed * dt;
+      if (bank.speed > 0 && bank.x - bank.width / 2 > CONFIG.CANVAS_WIDTH) {
+        bank.x = -bank.width / 2;
+      } else if (bank.speed < 0 && bank.x + bank.width / 2 < 0) {
+        bank.x = CONFIG.CANVAS_WIDTH + bank.width / 2;
       }
     }
 
