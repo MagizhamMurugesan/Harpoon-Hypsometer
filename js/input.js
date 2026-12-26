@@ -1,5 +1,5 @@
 export class InputManager {
-  constructor(canvas) {
+  constructor(canvas, onUserInteraction = () => {}) {
     this.canvas = canvas;
     this.keys = new Set();
     this.justPressed = new Set();
@@ -12,6 +12,7 @@ export class InputManager {
     };
 
     this._onKeyDown = (e) => {
+      onUserInteraction();
       if (!this.keys.has(e.code)) {
         this.justPressed.add(e.code);
       }
@@ -31,6 +32,7 @@ export class InputManager {
     };
 
     this._onPointerDown = (e) => {
+      onUserInteraction();
       this._onPointerMove(e);
       if (!this.pointer.isDown) {
         this.pointer.justClicked = true;

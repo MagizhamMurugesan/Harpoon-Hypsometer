@@ -1,4 +1,5 @@
 import { CONFIG, GAME_STATES } from './config.js';
+import { AudioFeedback } from './audio.js';
 import { StateManager } from './state.js';
 import { InputManager } from './input.js';
 import { CollisionSystem } from './collision.js';
@@ -11,7 +12,8 @@ const state = new StateManager();
 state.canvasWidth = CONFIG.CANVAS_WIDTH;
 state.canvasHeight = CONFIG.CANVAS_HEIGHT;
 
-const input = new InputManager(canvas);
+const audio = new AudioFeedback();
+const input = new InputManager(canvas, () => audio.unlock());
 const collision = new CollisionSystem();
 const renderer = new Renderer(canvas);
 const environment = new Environment(state.level);
@@ -19,6 +21,23 @@ state.configureTargets(environment.targetIndicators);
 const tutorial = new TutorialSystem();
 
 let lastTimestamp = 0;
+
+function restartMeasurementAttempt() {
+  state.winch.tetherLength = CONFIG.WINCH.INITIAL_LENGTH;
+  state.winch.reelAngle = 0;
+  state.winch.tension = 0;
+  state.winch.tensionWarning = false;
+  state.winch.laneTransferBlocked = false;
+  state.winch.isSnapped = false;
+  state.winch.snapTimer = 0;
+  state.hypsometer.swayAngle = 0;
+  state.hypsometer.swayVel = 0;
+  state.measurement.aligned = false;
+  state.measurement.canRetry = false;
+  state.measurement.feedback = '';
+  state.measurement.feedbackType = '';
+  state.measurement.feedbackTimer = 0;
+}
 
 function update(dt) {
   if (state.is(GAME_STATES.MENU)) {
@@ -74,6 +93,18 @@ function update(dt) {
       state.setState(GAME_STATES.GAME_OVER);
       return;
     }
+  }
+
+  const retryButtonClicked =
+    input.pointer.justClicked &&
+    CollisionSystem.pointInRect(input.pointer.x, input.pointer.y, CONFIG.ATTEMPT_RETRY_BUTTON);
+  if (
+    state.level === 2 &&
+    state.measurement.canRetry &&
+    (input.wasKeyPressed('KeyR') || retryButtonClicked)
+  ) {
+    restartMeasurementAttempt();
+    return;
   }
 
   if (input.wasKeyPressed('KeyH') && !state.hypsometer.isReady) {
@@ -171,10 +202,15 @@ function update(dt) {
     state.level === 2
       ? CONFIG.WINCH.LEVEL_TWO_MAX_SAFE_TENSION
       : CONFIG.WINCH.MAX_SAFE_TENSION;
+  const tensionRatio = state.winch.tension / maxSafeTension;
+  state.winch.tensionWarning = tensionRatio >= 0.75;
+  audio.update(dt, tensionRatio);
   if (state.winch.tension >= maxSafeTension) {
     state.winch.isSnapped = true;
     state.winch.snapTimer = CONFIG.WINCH.SNAP_COOLDOWN;
     state.lives -= 1;
+    state.measurement.canRetry = true;
+    audio.playSnap();
     if (state.lives <= 0) {
       state.gameOverReason = 'cable';
       state.setState(GAME_STATES.GAME_OVER);
@@ -259,6 +295,7 @@ function update(dt) {
       state.measurement.feedbackType = 'incorrect';
     } else {
       state.measurement.attempts += 1;
+      state.measurement.canRetry = true;
       const targetProgress = state.measurement.targetProgress.get(target.code);
       targetProgress.attempts += 1;
       const measuredElevation = Math.round(state.measurement.elevationDelta / 5) * 5;
@@ -280,6 +317,7 @@ function update(dt) {
       } else {
         state.measurement.completedTargets.add(target.code);
         targetProgress.completed = true;
+        state.measurement.canRetry = false;
         state.score += 100;
         state.measurement.feedback = `Correct! ${target.code} elevation: ${targetElevation} m.`;
         state.measurement.feedbackType = 'correct';

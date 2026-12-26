@@ -27,6 +27,7 @@ export class StateManager {
       isStabilizing: false,
       tension: 0, // 0..1+
       laneTransferBlocked: false,
+      tensionWarning: false,
       isSnapped: false,
       snapTimer: 0,
     };
@@ -53,6 +54,7 @@ export class StateManager {
       measuredElevation: null,
       targetVisible: true,
       attempts: 0,
+      canRetry: false,
       targetProgress: new Map(),
       feedback: '',
       feedbackType: '',
@@ -110,6 +112,7 @@ export class StateManager {
     this.winch.isStabilizing = false;
     this.winch.tension = 0;
     this.winch.laneTransferBlocked = false;
+    this.winch.tensionWarning = false;
     this.winch.isSnapped = false;
     this.winch.snapTimer = 0;
     this.hypsometer.swayAngle = 0;
@@ -127,6 +130,7 @@ export class StateManager {
     this.measurement.measuredElevation = null;
     this.measurement.targetVisible = true;
     this.measurement.attempts = 0;
+    this.measurement.canRetry = false;
     for (const progress of this.measurement.targetProgress.values()) {
       progress.attempts = 0;
       progress.completed = false;

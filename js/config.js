@@ -11,6 +11,12 @@ export const CONFIG = {
     width: 300,
     height: 56,
   },
+  ATTEMPT_RETRY_BUTTON: {
+    x: 330,
+    y: 448,
+    width: 300,
+    height: 44,
+  },
   BAROMETRIC_TUBE: {
     AMBIENT_TEMPERATURE_C: 20,
     READY_TEMPERATURE_C: 100,

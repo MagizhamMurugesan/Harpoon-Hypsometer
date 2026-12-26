@@ -44,10 +44,10 @@ export class Renderer {
     this._drawWinchAndTether(ctx, state);
     this._drawPlayer(ctx, state.player);
     this._drawWinchDrum(ctx, state.player, state.winch);
-    this._drawHypsometerDevice(ctx, state.hypsometer);
+    this._drawHypsometerDevice(ctx, state.hypsometer, state.winch, state.level);
     this._drawBarometricTube(ctx, state.player, state.hypsometer);
     this._drawAimReticle(ctx, input.pointer);
-    this._drawHUD(ctx, state, environment);
+    this._drawHUD(ctx, state, environment, input);
     if (tutorial && state.level === 1 && state.is(GAME_STATES.PLAYING)) {
       this._drawTutorialBanner(ctx, canvas, tutorial.getCurrentMessage());
     }
@@ -369,8 +369,13 @@ export class Renderer {
       return;
     }
 
-    const t = state.winch.tension;
-    ctx.strokeStyle = t > 0.75 ? '#ff6b6b' : t > 0.45 ? '#ffd166' : '#cbd5e1';
+    const maxSafeTension =
+      state.level === 2
+        ? CONFIG.WINCH.LEVEL_TWO_MAX_SAFE_TENSION
+        : CONFIG.WINCH.MAX_SAFE_TENSION;
+    const tensionRatio = state.winch.tension / maxSafeTension;
+    ctx.strokeStyle =
+      tensionRatio >= 0.85 ? '#ff6b6b' : tensionRatio >= 0.65 ? '#ffd166' : '#cbd5e1';
     ctx.lineWidth = state.winch.isStabilizing ? 3 : 2;
     ctx.beginPath();
     ctx.moveTo(anchorX, anchorY);
@@ -402,12 +407,24 @@ export class Renderer {
     ctx.restore();
   }
 
-  _drawHypsometerDevice(ctx, hypsometer) {
+  _drawHypsometerDevice(ctx, hypsometer, winch, level) {
     ctx.save();
     ctx.translate(hypsometer.x, hypsometer.y);
 
     // Outer brass/steel capsule
-    ctx.fillStyle = hypsometer.isMeasuring ? '#ff6b6b' : '#48cae4';
+    const maxSafeTension =
+      level === 2
+        ? CONFIG.WINCH.LEVEL_TWO_MAX_SAFE_TENSION
+        : CONFIG.WINCH.MAX_SAFE_TENSION;
+    const tensionRatio = winch.tension / maxSafeTension;
+    ctx.fillStyle =
+      winch.isSnapped || tensionRatio >= 0.85
+        ? '#ff6b6b'
+        : hypsometer.isMeasuring
+          ? '#ff6b6b'
+          : tensionRatio >= 0.65
+            ? '#ffd166'
+            : '#48cae4';
     ctx.beginPath();
     ctx.arc(0, 0, hypsometer.radius, 0, Math.PI * 2);
     ctx.fill();
@@ -459,7 +476,7 @@ export class Renderer {
     ctx.restore();
   }
 
-  _drawHUD(ctx, state, environment) {
+  _drawHUD(ctx, state, environment, input) {
     ctx.save();
     ctx.fillStyle = CONFIG.COLORS.TEXT_PRIMARY;
     ctx.font = '600 16px system-ui, sans-serif';
@@ -473,6 +490,14 @@ export class Renderer {
     const tensionPct = Math.min(100, Math.round((state.winch.tension / maxSafeTension) * 100));
     ctx.fillStyle = tensionPct >= 75 ? '#ff6b6b' : CONFIG.COLORS.TEXT_MUTED;
     ctx.fillText(`Tension: ${tensionPct}%${state.winch.isSnapped ? ' (SNAPPED)' : ''}`, 16, 72);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+    ctx.fillRect(16, 80, 160, 8);
+    ctx.fillStyle =
+      tensionPct >= 85 ? '#ff6b6b' : tensionPct >= 65 ? '#ffd166' : '#7bf1a8';
+    ctx.fillRect(16, 80, 160 * (tensionPct / 100), 8);
+    ctx.strokeStyle = '#90e0ef';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(16, 80, 160, 8);
 
     const tube = state.hypsometer;
     const tubeProgress = Math.max(
@@ -564,13 +589,55 @@ export class Renderer {
       );
     }
 
+    if (state.winch.tensionWarning || state.winch.isSnapped) {
+      ctx.fillStyle = state.winch.isSnapped ? '#ff6b6b' : '#ffd166';
+      ctx.font = '700 12px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(
+        state.winch.isSnapped
+          ? 'CABLE SNAPPED — RESET THE MEASUREMENT ATTEMPT'
+          : 'CABLE DANGER — RETRACT OR HOLD SHIFT TO STEADY',
+        this.canvas.width / 2,
+        146
+      );
+    }
+
     if (state.measurement.feedback) {
       ctx.fillStyle =
         state.measurement.feedbackType === 'correct' ? '#7bf1a8' : '#ff8c8c';
       ctx.font = '600 13px system-ui, sans-serif';
       ctx.fillText(state.measurement.feedback, this.canvas.width / 2, state.level === 2 ? 96 : 68);
     }
+
+    if (state.level === 2 && state.measurement.canRetry) {
+      this._drawAttemptRetryButton(ctx, input, state.winch.isSnapped);
+    }
     ctx.restore();
+  }
+
+  _drawAttemptRetryButton(ctx, input, isSnapped) {
+    const button = CONFIG.ATTEMPT_RETRY_BUTTON;
+    const isHovered =
+      input.pointer.x >= button.x &&
+      input.pointer.x <= button.x + button.width &&
+      input.pointer.y >= button.y &&
+      input.pointer.y <= button.y + button.height;
+
+    ctx.fillStyle = isHovered ? '#ffd166' : '#354f69';
+    ctx.strokeStyle = '#ffd166';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(button.x, button.y, button.width, button.height, 7);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(
+      isSnapped ? 'RESET MEASUREMENT ATTEMPT (R)' : 'RETRY MEASUREMENT (R)',
+      this.canvas.width / 2,
+      button.y + 27
+    );
   }
 
   _drawTargetProgress(ctx, state, environment) {
