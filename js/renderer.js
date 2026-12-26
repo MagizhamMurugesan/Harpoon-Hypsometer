@@ -350,6 +350,39 @@ export class Renderer {
     ctx.fillStyle = state.winch.tension > 0.75 ? '#ff6b6b' : CONFIG.COLORS.TEXT_MUTED;
     ctx.fillText(`Tension: ${tensionPct}%${state.winch.isSnapped ? ' (SNAPPED)' : ''}`, 16, 72);
 
+    const tube = state.hypsometer;
+    const tubeProgress = Math.max(
+      0,
+      Math.min(
+        1,
+        (tube.temperatureC - CONFIG.BAROMETRIC_TUBE.AMBIENT_TEMPERATURE_C) /
+          (CONFIG.BAROMETRIC_TUBE.READY_TEMPERATURE_C -
+            CONFIG.BAROMETRIC_TUBE.AMBIENT_TEMPERATURE_C)
+      )
+    );
+    const tubeColor = tube.isReady ? '#7bf1a8' : '#ffd166';
+    ctx.textAlign = 'left';
+    ctx.font = '600 11px system-ui, sans-serif';
+    ctx.fillStyle = CONFIG.COLORS.TEXT_PRIMARY;
+    ctx.fillText('BAROMETRIC TUBE', 16, 96);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = tubeColor;
+    ctx.fillText(`${Math.round(tube.temperatureC)}°C`, 176, 96);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+    ctx.fillRect(16, 104, 160, 9);
+    ctx.fillStyle = tubeColor;
+    ctx.fillRect(16, 104, 160 * tubeProgress, 9);
+    ctx.strokeStyle = '#90e0ef';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(16, 104, 160, 9);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = tubeColor;
+    ctx.fillText(
+      tube.isReady ? 'READY — MEASUREMENT ENABLED' : tube.isHeating ? 'HEATING…' : 'PRESS H TO HEAT',
+      16,
+      130
+    );
+
     const target = environment.targetIndicators[0];
     const targetElevation =
       (CONFIG.DOCK_DECK_Y - target.y) * CONFIG.ELEVATION_METERS_PER_PIXEL;
@@ -366,8 +399,10 @@ export class Renderer {
       statusText = 'FIRST ELEVATION CHALLENGE COMPLETE';
       statusColor = '#90e0ef';
     } else if (state.measurement.activeShaftIndex === 0 && state.measurement.aligned) {
-      statusText = 'T1 ALIGNED — PRESS SPACE OR CLICK TO MEASURE';
-      statusColor = '#ffd166';
+      statusText = state.hypsometer.isReady
+        ? 'T1 ALIGNED — PRESS SPACE OR CLICK TO MEASURE'
+        : 'T1 ALIGNED — HEAT THE TUBE TO MEASURE';
+      statusColor = state.hypsometer.isReady ? '#ffd166' : '#48cae4';
     } else if (state.measurement.activeShaftIndex === 0) {
       statusText = 'IN SHAFT 1 — OPERATE WINCH TO ALIGN T1';
       statusColor = '#48cae4';

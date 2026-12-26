@@ -4,6 +4,11 @@ export const CONFIG = {
   MAX_DELTA_TIME: 0.05, // Clamp dt to 50ms to prevent physics spikes on tab switch
   DOCK_DECK_Y: 430,
   ELEVATION_METERS_PER_PIXEL: 2.5,
+  BAROMETRIC_TUBE: {
+    AMBIENT_TEMPERATURE_C: 20,
+    READY_TEMPERATURE_C: 100,
+    HEATING_RATE_C_PER_SECOND: 20,
+  },
   PLAYER: {
     WIDTH: 44,
     HEIGHT: 28,

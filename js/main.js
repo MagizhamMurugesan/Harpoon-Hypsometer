@@ -46,6 +46,21 @@ function update(dt) {
 
   state.elapsedTime += dt;
 
+  if (input.wasKeyPressed('KeyH') && !state.hypsometer.isReady) {
+    state.hypsometer.isHeating = true;
+  }
+  if (state.hypsometer.isHeating) {
+    state.hypsometer.temperatureC = Math.min(
+      CONFIG.BAROMETRIC_TUBE.READY_TEMPERATURE_C,
+      state.hypsometer.temperatureC +
+        CONFIG.BAROMETRIC_TUBE.HEATING_RATE_C_PER_SECOND * dt
+    );
+    if (state.hypsometer.temperatureC >= CONFIG.BAROMETRIC_TUBE.READY_TEMPERATURE_C) {
+      state.hypsometer.isHeating = false;
+      state.hypsometer.isReady = true;
+    }
+  }
+
   // Horizontal movement
   let moveDir = 0;
   if (input.isKeyDown('ArrowLeft') || input.isKeyDown('KeyA')) moveDir -= 1;
@@ -123,7 +138,8 @@ function update(dt) {
     (state.winch.tetherLength - CONFIG.WINCH.MIN_LENGTH) /
     (CONFIG.WINCH.MAX_LENGTH - CONFIG.WINCH.MIN_LENGTH);
   state.hypsometer.barometricLevel = 0.15 + normDepth * 0.85;
-  state.hypsometer.isMeasuring = input.isKeyDown('Space') || input.pointer.isDown;
+  state.hypsometer.isMeasuring =
+    state.hypsometer.isReady && (input.isKeyDown('Space') || input.pointer.isDown);
 
   // Core measurement mechanic: align with the first shaft's calibrated target.
   const hx = state.hypsometer.x;
@@ -156,21 +172,32 @@ function update(dt) {
 
   const attemptedMeasurement = input.wasKeyPressed('Space') || input.pointer.justClicked;
   if (attemptedMeasurement && !state.measurement.completedTargets.has(target.code)) {
-    state.measurement.measuredElevation =
-      Math.round(state.measurement.elevationDelta / 5) * 5;
     state.measurement.feedbackTimer = 3.5;
 
-    if (shaftIndex !== 0) {
+    if (!state.hypsometer.isReady) {
+      state.measurement.feedback = 'Tube not ready — press H to heat it before measuring.';
+      state.measurement.feedbackType = 'incorrect';
+    } else if (shaftIndex !== 0) {
+      state.measurement.measuredElevation =
+        Math.round(state.measurement.elevationDelta / 5) * 5;
       state.measurement.feedback = 'Incorrect — move the rig into Shaft 1 beside T1.';
       state.measurement.feedbackType = 'incorrect';
     } else if (!isAligned) {
+      state.measurement.measuredElevation =
+        Math.round(state.measurement.elevationDelta / 5) * 5;
       state.measurement.feedback = 'Incorrect — align the hypsometer with the T1 target ring.';
       state.measurement.feedbackType = 'incorrect';
-    } else if (state.measurement.measuredElevation !== targetElevation) {
+    } else if (
+      Math.round(state.measurement.elevationDelta / 5) * 5 !== targetElevation
+    ) {
+      state.measurement.measuredElevation =
+        Math.round(state.measurement.elevationDelta / 5) * 5;
       state.measurement.feedback =
         `Incorrect — ${state.measurement.measuredElevation} m; T1 is ${targetElevation} m. Adjust the winch and retry.`;
       state.measurement.feedbackType = 'incorrect';
     } else {
+      state.measurement.measuredElevation =
+        Math.round(state.measurement.elevationDelta / 5) * 5;
       state.measurement.completedTargets.add(target.code);
       state.score += 100;
       state.measurement.feedback = `Correct! T1 elevation: ${targetElevation} m.`;

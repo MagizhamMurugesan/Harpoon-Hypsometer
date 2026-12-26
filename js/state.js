@@ -36,6 +36,9 @@ export class StateManager {
       swayVel: 0,
       barometricLevel: 0.5, // 0..1 fluid column level
       isMeasuring: false,
+      temperatureC: CONFIG.BAROMETRIC_TUBE.AMBIENT_TEMPERATURE_C,
+      isHeating: false,
+      isReady: false,
     };
 
     this.measurement = {
@@ -77,6 +80,9 @@ export class StateManager {
     this.hypsometer.swayVel = 0;
     this.hypsometer.barometricLevel = 0.5;
     this.hypsometer.isMeasuring = false;
+    this.hypsometer.temperatureC = CONFIG.BAROMETRIC_TUBE.AMBIENT_TEMPERATURE_C;
+    this.hypsometer.isHeating = false;
+    this.hypsometer.isReady = false;
     this.measurement.activeShaftIndex = -1;
     this.measurement.aligned = false;
     this.measurement.elevationDelta = 0;
