@@ -67,6 +67,14 @@ function update(dt) {
   }
 
   state.elapsedTime += dt;
+  if (state.level === 2) {
+    state.visibilityTimeRemaining = Math.max(0, state.visibilityTimeRemaining - dt);
+    if (state.visibilityTimeRemaining === 0) {
+      state.gameOverReason = 'visibility';
+      state.setState(GAME_STATES.GAME_OVER);
+      return;
+    }
+  }
 
   if (input.wasKeyPressed('KeyH') && !state.hypsometer.isReady) {
     state.hypsometer.isHeating = true;
@@ -168,6 +176,7 @@ function update(dt) {
     state.winch.snapTimer = CONFIG.WINCH.SNAP_COOLDOWN;
     state.lives -= 1;
     if (state.lives <= 0) {
+      state.gameOverReason = 'cable';
       state.setState(GAME_STATES.GAME_OVER);
     }
     tutorial.update(state);
@@ -221,12 +230,14 @@ function update(dt) {
     environment.targetIndicators[environment.targetIndicators.length - 1];
   const targetElevation = (CONFIG.DOCK_DECK_Y - target.y) * CONFIG.ELEVATION_METERS_PER_PIXEL;
   state.measurement.targetElevation = targetElevation;
+  state.measurement.targetVisible = environment.isTargetVisible(target);
   const targetShaftIndex = target.shaftIndex ?? state.measurement.activeTargetIndex;
   const alignmentRadius =
     state.level === 2
       ? CONFIG.WINCH.LEVEL_TWO_ALIGNMENT_RADIUS
       : 26;
   const isAligned =
+    state.measurement.targetVisible &&
     shaftIndex === targetShaftIndex &&
     Math.hypot(hx - target.x, hy - target.y) <= alignmentRadius;
   state.measurement.aligned = isAligned;
@@ -240,7 +251,10 @@ function update(dt) {
   if (attemptedMeasurement && !state.measurement.completedTargets.has(target.code)) {
     state.measurement.feedbackTimer = 3.5;
 
-    if (!state.hypsometer.isReady) {
+    if (!state.measurement.targetVisible) {
+      state.measurement.feedback = `${target.code} is obscured by fog — wait for a clear window.`;
+      state.measurement.feedbackType = 'incorrect';
+    } else if (!state.hypsometer.isReady) {
       state.measurement.feedback = 'Tube not ready — press H to heat it before measuring.';
       state.measurement.feedbackType = 'incorrect';
     } else {
@@ -285,8 +299,8 @@ function gameLoop(timestamp) {
   lastTimestamp = timestamp;
   const dt = Math.min(Math.max(rawDt, 0), CONFIG.MAX_DELTA_TIME);
 
+  environment.update(dt, state.is(GAME_STATES.PLAYING));
   update(dt);
-  environment.update(dt);
   renderer.render(state, input, environment, tutorial);
   input.endFrame();
 

@@ -26,6 +26,10 @@ export class Environment {
         { x: 660, y: 145, width: 300, height: 52, speed: 7, layer: 'mid' },
       ];
       this.fog = [];
+      this.visibilityFog = [
+        { x: -180, y: 166, width: 280, height: 82, speed: 68, targetCode: 'T4', phase: 0.4 },
+        { x: 1450, y: 124, width: 280, height: 82, speed: -64, targetCode: 'T5', phase: 2.1 },
+      ];
       this.whales = [
         { x: 330, y: 112, scale: 0.85, speed: 12, dir: 1, bobOffset: 1.2, layer: 'far' },
         { x: 820, y: 208, scale: 0.9, speed: 16, dir: -1, bobOffset: 2.8, layer: 'mid' },
@@ -92,6 +96,7 @@ export class Environment {
       { x: 500, y: 302, width: 520, height: 56, speed: -3, phase: 1.8 },
       { x: 880, y: 248, width: 400, height: 44, speed: 3.5, phase: 3.2 },
     ];
+    this.visibilityFog = [];
 
     // Sky-whale silhouettes gliding across the background
     this.whales = [
@@ -129,7 +134,7 @@ export class Environment {
     ];
   }
 
-  update(dt) {
+  update(dt, advanceVisibility = true) {
     this.time += dt;
 
     for (const cloud of this.clouds) {
@@ -148,6 +153,17 @@ export class Environment {
       }
     }
 
+    if (advanceVisibility) {
+      for (const bank of this.visibilityFog) {
+        bank.x += bank.speed * dt;
+        if (bank.speed > 0 && bank.x - bank.width / 2 > CONFIG.CANVAS_WIDTH) {
+          bank.x = -bank.width / 2;
+        } else if (bank.speed < 0 && bank.x + bank.width / 2 < 0) {
+          bank.x = CONFIG.CANVAS_WIDTH + bank.width / 2;
+        }
+      }
+    }
+
     for (const whale of this.whales) {
       whale.x += whale.speed * whale.dir * dt;
       if (whale.dir > 0 && whale.x - 140 > CONFIG.CANVAS_WIDTH) {
@@ -156,5 +172,14 @@ export class Environment {
         whale.x = CONFIG.CANVAS_WIDTH + 160;
       }
     }
+  }
+
+  isTargetVisible(target) {
+    return !this.visibilityFog.some((bank) => {
+      if (bank.targetCode !== target.code) return false;
+      const horizontalOverlap = Math.abs(target.x - bank.x) <= bank.width * 0.46 + target.radius;
+      const verticalOverlap = Math.abs(target.y - bank.y) <= bank.height * 0.5 + target.radius;
+      return horizontalOverlap && verticalOverlap;
+    });
   }
 }

@@ -34,6 +34,9 @@ export class Renderer {
       environment.time,
       activeTarget.code
     );
+    if (state.level === 2) {
+      this._drawVisibilityFog(ctx, environment.visibilityFog, environment.time);
+    }
     this._drawPlatforms(ctx, environment.platforms);
     this._drawMeasurementStations(ctx, environment.stations, environment.time);
 
@@ -111,6 +114,36 @@ export class Renderer {
       ctx.font = '600 10px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(lane.label, lane.x + lane.width / 2, 88);
+    }
+    ctx.restore();
+  }
+
+  _drawVisibilityFog(ctx, fogBanks, time) {
+    ctx.save();
+    for (const bank of fogBanks) {
+      const driftY = Math.sin(time * 1.4 + bank.phase) * 4;
+      const fogGrad = ctx.createLinearGradient(
+        bank.x - bank.width / 2,
+        0,
+        bank.x + bank.width / 2,
+        0
+      );
+      fogGrad.addColorStop(0, 'rgba(207, 232, 236, 0)');
+      fogGrad.addColorStop(0.28, 'rgba(207, 232, 236, 0.62)');
+      fogGrad.addColorStop(0.72, 'rgba(207, 232, 236, 0.78)');
+      fogGrad.addColorStop(1, 'rgba(207, 232, 236, 0)');
+      ctx.fillStyle = fogGrad;
+      ctx.beginPath();
+      ctx.ellipse(
+        bank.x,
+        bank.y + driftY,
+        bank.width / 2,
+        bank.height / 2,
+        0,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
     }
     ctx.restore();
   }
@@ -485,11 +518,22 @@ export class Renderer {
     ctx.textAlign = 'right';
     ctx.fillStyle = CONFIG.COLORS.TEXT_MUTED;
     ctx.fillText(`Live reading: ${liveReading} m`, this.canvas.width - 16, 28);
-    ctx.fillText(`${target.code} target: ${targetElevation} m`, this.canvas.width - 16, 50);
+    if (state.level === 2) {
+      const timeLeft = Math.ceil(state.visibilityTimeRemaining);
+      const minutes = Math.floor(timeLeft / 60);
+      const seconds = String(timeLeft % 60).padStart(2, '0');
+      ctx.fillStyle = timeLeft <= 20 ? '#ff8c8c' : CONFIG.COLORS.TEXT_MUTED;
+      ctx.fillText(`TARGET WINDOW: ${minutes}:${seconds}`, this.canvas.width - 16, 50);
+    } else {
+      ctx.fillText(`${target.code} target: ${targetElevation} m`, this.canvas.width - 16, 50);
+    }
 
     let statusText = `MOVE THE RIG INTO SHAFT ${targetShaftIndex + 1}`;
     let statusColor = '#94a3b8';
-    if (
+    if (state.level === 2 && !state.measurement.targetVisible) {
+      statusText = `${target.code} OBSCURED BY FOG — WAIT FOR CLEAR VISIBILITY`;
+      statusColor = '#ffd166';
+    } else if (
       state.measurement.activeShaftIndex === targetShaftIndex &&
       state.measurement.aligned
     ) {
@@ -547,6 +591,8 @@ export class Renderer {
       );
       const status = progress.completed
         ? 'RECORDED'
+        : !environment.isTargetVisible(target)
+          ? 'OBSCURED'
         : progress.attempts > 0
           ? `${progress.attempts} ATTEMPT${progress.attempts === 1 ? '' : 'S'}`
           : 'PENDING';
@@ -648,7 +694,14 @@ export class Renderer {
     ctx.font = '500 18px system-ui, sans-serif';
     ctx.fillText(`Score: ${state.score}`, canvas.width / 2, 246);
     ctx.fillText(`Accuracy: ${accuracy}%`, canvas.width / 2, 278);
-    ctx.fillText('Press ENTER or click to retry', canvas.width / 2, 330);
+    ctx.fillText(
+      state.gameOverReason === 'visibility'
+        ? 'The targets disappeared into the fog.'
+        : 'The cable limit was exceeded.',
+      canvas.width / 2,
+      312
+    );
+    ctx.fillText('Press ENTER or click to retry', canvas.width / 2, 350);
     ctx.restore();
   }
 

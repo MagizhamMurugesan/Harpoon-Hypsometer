@@ -6,8 +6,10 @@ export class StateManager {
     this.level = 1;
     this.score = 0;
     this.lives = 3;
+    this.gameOverReason = '';
     this.altitude = 0; // Hypsometer reading (meters)
     this.elapsedTime = 0;
+    this.visibilityTimeRemaining = 0;
 
     this.player = {
       x: CONFIG.CANVAS_WIDTH / 2 - CONFIG.PLAYER.WIDTH / 2,
@@ -49,6 +51,7 @@ export class StateManager {
       elevationDelta: 0,
       targetElevation: 0,
       measuredElevation: null,
+      targetVisible: true,
       attempts: 0,
       targetProgress: new Map(),
       feedback: '',
@@ -71,6 +74,7 @@ export class StateManager {
     this.level = 1;
     this.score = 0;
     this.lives = 3;
+    this.gameOverReason = '';
     this._resetLevelProgress();
   }
 
@@ -94,6 +98,9 @@ export class StateManager {
   _resetLevelProgress() {
     this.altitude = 0;
     this.elapsedTime = 0;
+    this.gameOverReason = '';
+    this.visibilityTimeRemaining =
+      this.level === 2 ? CONFIG.LEVEL_TWO_TARGET_WINDOW_SECONDS : 0;
     this.player.x = CONFIG.CANVAS_WIDTH / 2 - CONFIG.PLAYER.WIDTH / 2;
     this.player.vx = 0;
     this.winch.tetherLength = CONFIG.WINCH.INITIAL_LENGTH;
@@ -118,6 +125,7 @@ export class StateManager {
     this.measurement.elevationDelta = 0;
     this.measurement.targetElevation = 0;
     this.measurement.measuredElevation = null;
+    this.measurement.targetVisible = true;
     this.measurement.attempts = 0;
     for (const progress of this.measurement.targetProgress.values()) {
       progress.attempts = 0;
