@@ -19,7 +19,7 @@ export class Renderer {
 
     // 2. Midground layer: vertical shafts, floating platforms, stations, far-side targets
     this._drawVerticalShafts(ctx, environment.shafts);
-    this._drawTargetIndicators(ctx, environment.targetIndicators, environment.time);
+    this._drawTargetIndicators(ctx, environment.targetIndicators, environment.time, 'T1');
     this._drawPlatforms(ctx, environment.platforms);
     this._drawMeasurementStations(ctx, environment.stations, environment.time);
 
@@ -30,7 +30,7 @@ export class Renderer {
     this._drawHypsometerDevice(ctx, state.hypsometer);
     this._drawBarometricTube(ctx, state.player, state.hypsometer);
     this._drawAimReticle(ctx, input.pointer);
-    this._drawHUD(ctx, state);
+    this._drawHUD(ctx, state, environment);
     if (tutorial && state.is(GAME_STATES.PLAYING)) {
       this._drawTutorialBanner(ctx, canvas, tutorial.getCurrentMessage());
     }
@@ -191,9 +191,10 @@ export class Renderer {
     ctx.restore();
   }
 
-  _drawTargetIndicators(ctx, targets, time) {
+  _drawTargetIndicators(ctx, targets, time, activeCode) {
     ctx.save();
     for (const t of targets) {
+      ctx.globalAlpha = t.code === activeCode ? 1 : 0.28;
       const pulse = 1 + 0.14 * Math.sin(time * 2.8 + t.phase);
       const r = t.radius * pulse;
 
@@ -338,7 +339,7 @@ export class Renderer {
     ctx.restore();
   }
 
-  _drawHUD(ctx, state) {
+  _drawHUD(ctx, state, environment) {
     ctx.save();
     ctx.fillStyle = CONFIG.COLORS.TEXT_PRIMARY;
     ctx.font = '600 16px system-ui, sans-serif';
@@ -349,46 +350,45 @@ export class Renderer {
     ctx.fillStyle = state.winch.tension > 0.75 ? '#ff6b6b' : CONFIG.COLORS.TEXT_MUTED;
     ctx.fillText(`Tension: ${tensionPct}%${state.winch.isSnapped ? ' (SNAPPED)' : ''}`, 16, 72);
 
+    const target = environment.targetIndicators[0];
+    const targetElevation =
+      (CONFIG.DOCK_DECK_Y - target.y) * CONFIG.ELEVATION_METERS_PER_PIXEL;
+    const liveReading = Math.round(state.measurement.elevationDelta / 5) * 5;
+
     ctx.textAlign = 'right';
     ctx.fillStyle = CONFIG.COLORS.TEXT_MUTED;
-    ctx.fillText(`Hypsometer: ${state.altitude.toFixed(1)} m`, this.canvas.width - 16, 28);
-    ctx.fillText(`Elevation Δ: ${state.measurement.elevationDelta.toFixed(1)} m`, this.canvas.width - 16, 50);
+    ctx.fillText(`Live reading: ${liveReading} m`, this.canvas.width - 16, 28);
+    ctx.fillText(`T1 target: ${targetElevation} m`, this.canvas.width - 16, 50);
 
-    // Target alignment status
-    let statusText = 'MOVE TO SHAFT';
+    let statusText = 'MOVE THE RIG INTO SHAFT 1';
     let statusColor = '#94a3b8';
-    if (state.measurement.activeShaftIndex !== -1) {
-      if (state.measurement.aligned) {
-        statusText = state.hypsometer.isMeasuring ? 'MEASURING...' : 'ALIGNED — HOLD SPACE';
-        statusColor = '#ffd166';
-      } else {
-        statusText = 'IN SHAFT — ADJUST DEPTH';
-        statusColor = '#48cae4';
-      }
+    if (state.measurement.completedTargets.has('T1')) {
+      statusText = 'FIRST ELEVATION CHALLENGE COMPLETE';
+      statusColor = '#90e0ef';
+    } else if (state.measurement.activeShaftIndex === 0 && state.measurement.aligned) {
+      statusText = 'T1 ALIGNED — PRESS SPACE OR CLICK TO MEASURE';
+      statusColor = '#ffd166';
+    } else if (state.measurement.activeShaftIndex === 0) {
+      statusText = 'IN SHAFT 1 — OPERATE WINCH TO ALIGN T1';
+      statusColor = '#48cae4';
     }
 
     ctx.textAlign = 'center';
     ctx.fillStyle = statusColor;
     ctx.fillText(statusText, this.canvas.width / 2, 28);
 
-    // Measurement progress bar
-    const barW = 180;
-    const barH = 8;
-    const barX = this.canvas.width / 2 - barW / 2;
-    const barY = 38;
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
-    ctx.fillRect(barX, barY, barW, barH);
-    ctx.fillStyle = '#2a9d8f';
-    ctx.fillRect(barX, barY, barW * state.measurement.progress, barH);
-    ctx.strokeStyle = '#90e0ef';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(barX, barY, barW, barH);
+    if (state.measurement.feedback) {
+      ctx.fillStyle =
+        state.measurement.feedbackType === 'correct' ? '#7bf1a8' : '#ff8c8c';
+      ctx.font = '600 13px system-ui, sans-serif';
+      ctx.fillText(state.measurement.feedback, this.canvas.width / 2, 68);
+    }
     ctx.restore();
   }
 
   _drawTutorialBanner(ctx, canvas, message) {
     if (!message) return;
-    const bannerW = 760;
+    const bannerW = 920;
     const bannerH = 34;
     const x = canvas.width / 2 - bannerW / 2;
     const y = canvas.height - 48;
@@ -403,7 +403,7 @@ export class Renderer {
     ctx.stroke();
 
     ctx.fillStyle = '#f8fafc';
-    ctx.font = '500 14px system-ui, sans-serif';
+    ctx.font = '500 13px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(message, canvas.width / 2, y + 22);
     ctx.restore();
