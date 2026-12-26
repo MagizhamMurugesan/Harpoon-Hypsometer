@@ -245,8 +245,8 @@ function update(dt) {
 
   // Barometric tube level & live elevation reading
   const normDepth =
-    (state.winch.tetherLength - CONFIG.WINCH.MIN_LENGTH) /
-    (CONFIG.WINCH.MAX_LENGTH - CONFIG.WINCH.MIN_LENGTH);
+    (state.winch.tetherLength - minTetherLength) /
+    (maxTetherLength - minTetherLength);
   state.hypsometer.barometricLevel = 0.15 + normDepth * 0.85;
   state.hypsometer.isMeasuring =
     state.hypsometer.isReady &&
