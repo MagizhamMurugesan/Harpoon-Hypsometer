@@ -15,6 +15,7 @@ const input = new InputManager(canvas);
 const collision = new CollisionSystem();
 const renderer = new Renderer(canvas);
 const environment = new Environment(state.level);
+state.configureTargets(environment.targetIndicators);
 const tutorial = new TutorialSystem();
 
 let lastTimestamp = 0;
@@ -24,6 +25,7 @@ function update(dt) {
     if (input.wasKeyPressed('Enter') || input.pointer.justClicked) {
       state.startNewGame();
       environment.setLevel(state.level);
+      state.configureTargets(environment.targetIndicators);
       tutorial.reset();
     }
     return;
@@ -33,6 +35,7 @@ function update(dt) {
     if (input.wasKeyPressed('Enter') || input.pointer.justClicked) {
       state.startNewGame();
       environment.setLevel(state.level);
+      state.configureTargets(environment.targetIndicators);
       tutorial.reset();
     }
     return;
@@ -49,6 +52,7 @@ function update(dt) {
         state.startNewGame();
       }
       environment.setLevel(state.level);
+      state.configureTargets(environment.targetIndicators);
       tutorial.reset();
     }
     return;
@@ -176,12 +180,18 @@ function update(dt) {
   }
   state.measurement.activeShaftIndex = shaftIndex;
 
-  const targetIndex = environment.targetIndicators.findIndex(
-    (indicator) => !state.measurement.completedTargets.has(indicator.code)
-  );
-  state.measurement.activeTargetIndex = Math.max(0, targetIndex);
+  const pendingTargetIndices = environment.targetIndicators
+    .map((indicator, index) => ({ indicator, index }))
+    .filter(({ indicator }) => !state.measurement.completedTargets.has(indicator.code));
+  const targetOnCurrentShaft =
+    state.level === 2
+      ? pendingTargetIndices.find(({ indicator }) => indicator.shaftIndex === shaftIndex)
+      : undefined;
+  const targetIndex =
+    targetOnCurrentShaft?.index ?? pendingTargetIndices[0]?.index ?? 0;
+  state.measurement.activeTargetIndex = targetIndex;
   const target =
-    environment.targetIndicators[state.measurement.activeTargetIndex] ||
+    environment.targetIndicators[targetIndex] ||
     environment.targetIndicators[environment.targetIndicators.length - 1];
   const targetElevation = (CONFIG.DOCK_DECK_Y - target.y) * CONFIG.ELEVATION_METERS_PER_PIXEL;
   state.measurement.targetElevation = targetElevation;
@@ -205,8 +215,11 @@ function update(dt) {
       state.measurement.feedbackType = 'incorrect';
     } else {
       state.measurement.attempts += 1;
+      const targetProgress = state.measurement.targetProgress.get(target.code);
+      targetProgress.attempts += 1;
       const measuredElevation = Math.round(state.measurement.elevationDelta / 5) * 5;
       state.measurement.measuredElevation = measuredElevation;
+      targetProgress.measuredElevation = measuredElevation;
 
       if (shaftIndex !== targetShaftIndex) {
         state.measurement.feedback =
@@ -222,6 +235,7 @@ function update(dt) {
         state.measurement.feedbackType = 'incorrect';
       } else {
         state.measurement.completedTargets.add(target.code);
+        targetProgress.completed = true;
         state.score += 100;
         state.measurement.feedback = `Correct! ${target.code} elevation: ${targetElevation} m.`;
         state.measurement.feedbackType = 'correct';

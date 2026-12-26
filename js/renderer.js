@@ -502,11 +502,60 @@ export class Renderer {
     ctx.fillStyle = statusColor;
     ctx.fillText(statusText, this.canvas.width / 2, 28);
 
+    if (state.level === 2) {
+      this._drawTargetProgress(ctx, state, environment);
+    }
+
     if (state.measurement.feedback) {
       ctx.fillStyle =
         state.measurement.feedbackType === 'correct' ? '#7bf1a8' : '#ff8c8c';
       ctx.font = '600 13px system-ui, sans-serif';
-      ctx.fillText(state.measurement.feedback, this.canvas.width / 2, 68);
+      ctx.fillText(state.measurement.feedback, this.canvas.width / 2, state.level === 2 ? 96 : 68);
+    }
+    ctx.restore();
+  }
+
+  _drawTargetProgress(ctx, state, environment) {
+    const indicatorWidth = 154;
+    const indicatorHeight = 38;
+    const gap = 12;
+    const startX =
+      this.canvas.width / 2 - (indicatorWidth * environment.targetIndicators.length + gap) / 2;
+    const y = 44;
+
+    ctx.save();
+    for (let i = 0; i < environment.targetIndicators.length; i++) {
+      const target = environment.targetIndicators[i];
+      const progress = state.measurement.targetProgress.get(target.code);
+      const x = startX + i * (indicatorWidth + gap);
+      const elevation = Math.round(
+        (CONFIG.DOCK_DECK_Y - target.y) * CONFIG.ELEVATION_METERS_PER_PIXEL
+      );
+      const status = progress.completed
+        ? 'RECORDED'
+        : progress.attempts > 0
+          ? `${progress.attempts} ATTEMPT${progress.attempts === 1 ? '' : 'S'}`
+          : 'PENDING';
+
+      ctx.fillStyle = 'rgba(10, 28, 42, 0.78)';
+      ctx.strokeStyle = progress.completed ? '#7bf1a8' : 'rgba(144, 224, 239, 0.72)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(x, y, indicatorWidth, indicatorHeight, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.textAlign = 'left';
+      ctx.fillStyle = CONFIG.COLORS.TEXT_PRIMARY;
+      ctx.font = '700 11px system-ui, sans-serif';
+      ctx.fillText(target.code, x + 9, y + 15);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = progress.completed ? '#7bf1a8' : CONFIG.COLORS.TEXT_MUTED;
+      ctx.font = '600 10px system-ui, sans-serif';
+      ctx.fillText(status, x + indicatorWidth - 9, y + 15);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = CONFIG.COLORS.TEXT_MUTED;
+      ctx.font = '500 10px system-ui, sans-serif';
+      ctx.fillText(`Shaft ${target.shaftIndex + 1} · ${elevation} m`, x + 9, y + 30);
     }
     ctx.restore();
   }

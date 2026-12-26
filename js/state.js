@@ -49,6 +49,7 @@ export class StateManager {
       targetElevation: 0,
       measuredElevation: null,
       attempts: 0,
+      targetProgress: new Map(),
       feedback: '',
       feedbackType: '',
       feedbackTimer: 0,
@@ -70,6 +71,15 @@ export class StateManager {
     this.score = 0;
     this.lives = 3;
     this._resetLevelProgress();
+  }
+
+  configureTargets(targets) {
+    this.measurement.targetProgress = new Map(
+      targets.map((target) => [
+        target.code,
+        { attempts: 0, completed: false, measuredElevation: null },
+      ])
+    );
   }
 
   startNextLevel() {
@@ -107,6 +117,11 @@ export class StateManager {
     this.measurement.targetElevation = 0;
     this.measurement.measuredElevation = null;
     this.measurement.attempts = 0;
+    for (const progress of this.measurement.targetProgress.values()) {
+      progress.attempts = 0;
+      progress.completed = false;
+      progress.measuredElevation = null;
+    }
     this.measurement.feedback = '';
     this.measurement.feedbackType = '';
     this.measurement.feedbackTimer = 0;
