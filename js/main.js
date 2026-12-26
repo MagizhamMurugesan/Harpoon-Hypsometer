@@ -177,31 +177,26 @@ function update(dt) {
     if (!state.hypsometer.isReady) {
       state.measurement.feedback = 'Tube not ready — press H to heat it before measuring.';
       state.measurement.feedbackType = 'incorrect';
-    } else if (shaftIndex !== 0) {
-      state.measurement.measuredElevation =
-        Math.round(state.measurement.elevationDelta / 5) * 5;
-      state.measurement.feedback = 'Incorrect — move the rig into Shaft 1 beside T1.';
-      state.measurement.feedbackType = 'incorrect';
-    } else if (!isAligned) {
-      state.measurement.measuredElevation =
-        Math.round(state.measurement.elevationDelta / 5) * 5;
-      state.measurement.feedback = 'Incorrect — align the hypsometer with the T1 target ring.';
-      state.measurement.feedbackType = 'incorrect';
-    } else if (
-      Math.round(state.measurement.elevationDelta / 5) * 5 !== targetElevation
-    ) {
-      state.measurement.measuredElevation =
-        Math.round(state.measurement.elevationDelta / 5) * 5;
-      state.measurement.feedback =
-        `Incorrect — ${state.measurement.measuredElevation} m; T1 is ${targetElevation} m. Adjust the winch and retry.`;
-      state.measurement.feedbackType = 'incorrect';
     } else {
-      state.measurement.measuredElevation =
-        Math.round(state.measurement.elevationDelta / 5) * 5;
-      state.measurement.completedTargets.add(target.code);
-      state.score += 100;
-      state.measurement.feedback = `Correct! T1 elevation: ${targetElevation} m.`;
-      state.measurement.feedbackType = 'correct';
+      const measuredElevation = Math.round(state.measurement.elevationDelta / 5) * 5;
+      state.measurement.measuredElevation = measuredElevation;
+
+      if (shaftIndex !== 0) {
+        state.measurement.feedback = 'Incorrect — move the rig into Shaft 1 beside T1.';
+        state.measurement.feedbackType = 'incorrect';
+      } else if (!isAligned) {
+        state.measurement.feedback = 'Incorrect — align the hypsometer with the T1 target ring.';
+        state.measurement.feedbackType = 'incorrect';
+      } else if (measuredElevation !== targetElevation) {
+        state.measurement.feedback =
+          `Incorrect — ${measuredElevation} m; T1 is ${targetElevation} m. Adjust the winch and retry.`;
+        state.measurement.feedbackType = 'incorrect';
+      } else {
+        state.measurement.completedTargets.add(target.code);
+        state.score += 100;
+        state.measurement.feedback = `Correct! T1 elevation: ${targetElevation} m.`;
+        state.measurement.feedbackType = 'correct';
+      }
     }
   }
 
