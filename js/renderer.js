@@ -233,8 +233,21 @@ export class Renderer {
     const anchorY = state.player.y + state.player.height;
 
     ctx.save();
-    ctx.strokeStyle = '#cbd5e1';
-    ctx.lineWidth = 2;
+    if (state.winch.isSnapped) {
+      ctx.strokeStyle = '#ff6b6b';
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(anchorX, anchorY);
+      ctx.lineTo(anchorX, anchorY + 18);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    const t = state.winch.tension;
+    ctx.strokeStyle = t > 0.75 ? '#ff6b6b' : t > 0.45 ? '#ffd166' : '#cbd5e1';
+    ctx.lineWidth = state.winch.isStabilizing ? 3 : 2;
     ctx.beginPath();
     ctx.moveTo(anchorX, anchorY);
     ctx.lineTo(state.hypsometer.x, state.hypsometer.y);
@@ -329,6 +342,9 @@ export class Renderer {
     ctx.textAlign = 'left';
     ctx.fillText(`Score: ${state.score}`, 16, 28);
     ctx.fillText(`Lives: ${state.lives}`, 16, 50);
+    const tensionPct = Math.min(100, Math.round(state.winch.tension * 100));
+    ctx.fillStyle = state.winch.tension > 0.75 ? '#ff6b6b' : CONFIG.COLORS.TEXT_MUTED;
+    ctx.fillText(`Tension: ${tensionPct}%${state.winch.isSnapped ? ' (SNAPPED)' : ''}`, 16, 72);
 
     ctx.textAlign = 'right';
     ctx.fillStyle = CONFIG.COLORS.TEXT_MUTED;

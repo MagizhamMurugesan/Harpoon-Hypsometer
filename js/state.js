@@ -21,6 +21,10 @@ export class StateManager {
       reelAngle: 0,
       isExtending: false,
       isRetracting: false,
+      isStabilizing: false,
+      tension: 0, // 0..1+
+      isSnapped: false,
+      snapTimer: 0,
     };
 
     this.hypsometer = {
@@ -60,6 +64,10 @@ export class StateManager {
     this.player.vx = 0;
     this.winch.tetherLength = CONFIG.WINCH.INITIAL_LENGTH;
     this.winch.reelAngle = 0;
+    this.winch.isStabilizing = false;
+    this.winch.tension = 0;
+    this.winch.isSnapped = false;
+    this.winch.snapTimer = 0;
     this.hypsometer.swayAngle = 0;
     this.hypsometer.swayVel = 0;
     this.hypsometer.barometricLevel = 0.5;

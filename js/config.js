@@ -14,6 +14,9 @@ export const CONFIG = {
     MIN_LENGTH: 28,
     MAX_LENGTH: 310,
     INITIAL_LENGTH: 70,
+    STABILIZE_DAMPING: 12,
+    MAX_SAFE_TENSION: 1.0,
+    SNAP_COOLDOWN: 1.5,
   },
   COLORS: {
     // Atmospheric sky gradient (high-altitude twilight-to-amber)

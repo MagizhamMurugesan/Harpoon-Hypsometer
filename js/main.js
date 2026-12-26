@@ -50,24 +50,62 @@ function update(dt) {
   state.player.vx = moveDir * CONFIG.PLAYER.SPEED;
   state.player.x += state.player.vx * dt;
 
-  // Winch tether extend / retract (W/Up = retract, S/Down = extend)
+  // Handle snapped cable recovery
+  if (state.winch.isSnapped) {
+    state.winch.snapTimer -= dt;
+    if (state.winch.snapTimer <= 0) {
+      state.winch.isSnapped = false;
+      state.winch.tetherLength = CONFIG.WINCH.INITIAL_LENGTH;
+      state.winch.tension = 0;
+      state.hypsometer.swayAngle = 0;
+      state.hypsometer.swayVel = 0;
+    }
+    collision.update(state);
+    return;
+  }
+
+  // Winch tether extend / retract (W/Up = retract, S/Down = extend) & stabilize (Shift)
   let reelDir = 0;
   if (input.isKeyDown('ArrowUp') || input.isKeyDown('KeyW')) reelDir -= 1;
   if (input.isKeyDown('ArrowDown') || input.isKeyDown('KeyS')) reelDir += 1;
 
   state.winch.isRetracting = reelDir < 0;
   state.winch.isExtending = reelDir > 0;
+  state.winch.isStabilizing = input.isKeyDown('ShiftLeft') || input.isKeyDown('ShiftRight');
+
   state.winch.tetherLength = Math.min(
     CONFIG.WINCH.MAX_LENGTH,
     Math.max(CONFIG.WINCH.MIN_LENGTH, state.winch.tetherLength + reelDir * CONFIG.WINCH.REEL_SPEED * dt)
   );
   state.winch.reelAngle += reelDir * 5.5 * dt;
 
-  // Subtle pendulum sway driven by horizontal velocity
-  const targetSway = -moveDir * 0.18;
-  state.hypsometer.swayVel += (targetSway - state.hypsometer.swayAngle) * 18 * dt;
-  state.hypsometer.swayVel *= Math.pow(0.08, dt);
+  // Pendulum sway with stabilization damping
+  const targetSway = state.winch.isStabilizing ? 0 : -moveDir * 0.24;
+  const stiffness = state.winch.isStabilizing ? 28 : 18;
+  state.hypsometer.swayVel += (targetSway - state.hypsometer.swayAngle) * stiffness * dt;
+  const damping = state.winch.isStabilizing ? 0.002 : 0.08;
+  state.hypsometer.swayVel *= Math.pow(damping, dt);
   state.hypsometer.swayAngle += state.hypsometer.swayVel * dt;
+
+  // Cable tension calculation & snap check
+  const speedFactor = Math.abs(moveDir) * 0.32;
+  const swayFactor = Math.min(0.55, Math.abs(state.hypsometer.swayAngle) * 1.9);
+  const lengthFactor = (state.winch.tetherLength / CONFIG.WINCH.MAX_LENGTH) * 0.28;
+  const reelFactor = reelDir !== 0 ? 0.14 : 0;
+  const targetTension = speedFactor + swayFactor + lengthFactor + reelFactor;
+  state.winch.tension += (targetTension - state.winch.tension) * Math.min(1, 6 * dt);
+
+  if (state.winch.tension >= CONFIG.WINCH.MAX_SAFE_TENSION) {
+    state.winch.isSnapped = true;
+    state.winch.snapTimer = CONFIG.WINCH.SNAP_COOLDOWN;
+    state.lives -= 1;
+    state.measurement.progress = 0;
+    if (state.lives <= 0) {
+      state.setState(GAME_STATES.GAME_OVER);
+    }
+    collision.update(state);
+    return;
+  }
 
   // Update hypsometer world position
   const anchorX = state.player.x + state.player.width / 2;
