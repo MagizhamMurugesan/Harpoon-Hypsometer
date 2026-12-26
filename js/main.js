@@ -104,12 +104,11 @@ function update(dt) {
     state.winch.isSnapped = true;
     state.winch.snapTimer = CONFIG.WINCH.SNAP_COOLDOWN;
     state.lives -= 1;
-    state.measurement.progress = 0;
     if (state.lives <= 0) {
       state.setState(GAME_STATES.GAME_OVER);
     }
     tutorial.update(state);
-  collision.update(state);
+    collision.update(state);
     return;
   }
 
