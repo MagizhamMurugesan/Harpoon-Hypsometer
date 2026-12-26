@@ -478,27 +478,11 @@ export class Renderer {
 
   _drawHUD(ctx, state, environment, input) {
     ctx.save();
-    ctx.fillStyle = CONFIG.COLORS.TEXT_PRIMARY;
-    ctx.font = '600 16px system-ui, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText(`Score: ${state.score}`, 16, 28);
-    ctx.fillText(`Lives: ${state.lives}`, 16, 50);
     const maxSafeTension =
       state.level === 2
         ? CONFIG.WINCH.LEVEL_TWO_MAX_SAFE_TENSION
         : CONFIG.WINCH.MAX_SAFE_TENSION;
     const tensionPct = Math.min(100, Math.round((state.winch.tension / maxSafeTension) * 100));
-    ctx.fillStyle = tensionPct >= 75 ? '#ff6b6b' : CONFIG.COLORS.TEXT_MUTED;
-    ctx.fillText(`Tension: ${tensionPct}%${state.winch.isSnapped ? ' (SNAPPED)' : ''}`, 16, 72);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
-    ctx.fillRect(16, 80, 160, 8);
-    ctx.fillStyle =
-      tensionPct >= 85 ? '#ff6b6b' : tensionPct >= 65 ? '#ffd166' : '#7bf1a8';
-    ctx.fillRect(16, 80, 160 * (tensionPct / 100), 8);
-    ctx.strokeStyle = '#90e0ef';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(16, 80, 160, 8);
-
     const tube = state.hypsometer;
     const tubeProgress = Math.max(
       0,
@@ -509,29 +493,6 @@ export class Renderer {
             CONFIG.BAROMETRIC_TUBE.AMBIENT_TEMPERATURE_C)
       )
     );
-    const tubeColor = tube.isReady ? '#7bf1a8' : '#ffd166';
-    ctx.textAlign = 'left';
-    ctx.font = '600 11px system-ui, sans-serif';
-    ctx.fillStyle = CONFIG.COLORS.TEXT_PRIMARY;
-    ctx.fillText('BAROMETRIC TUBE', 16, 96);
-    ctx.textAlign = 'right';
-    ctx.fillStyle = tubeColor;
-    ctx.fillText(`${Math.round(tube.temperatureC)}°C`, 176, 96);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
-    ctx.fillRect(16, 104, 160, 9);
-    ctx.fillStyle = tubeColor;
-    ctx.fillRect(16, 104, 160 * tubeProgress, 9);
-    ctx.strokeStyle = '#90e0ef';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(16, 104, 160, 9);
-    ctx.textAlign = 'left';
-    ctx.fillStyle = tubeColor;
-    ctx.fillText(
-      tube.isReady ? 'READY — MEASUREMENT ENABLED' : tube.isHeating ? 'HEATING…' : 'PRESS H TO HEAT',
-      16,
-      130
-    );
-
     const target =
       environment.targetIndicators[state.measurement.activeTargetIndex] ||
       environment.targetIndicators[environment.targetIndicators.length - 1];
@@ -539,29 +500,121 @@ export class Renderer {
     const targetElevation =
       (CONFIG.DOCK_DECK_Y - target.y) * CONFIG.ELEVATION_METERS_PER_PIXEL;
     const liveReading = Math.round(state.measurement.elevationDelta / 5) * 5;
+    const targetCount = environment.targetIndicators.length;
+    const completedCount = state.measurement.completedTargets.size;
+    const visibleCount = environment.targetIndicators.filter((indicator) =>
+      environment.isTargetVisible(indicator)
+    ).length;
+    const objective =
+      state.level === 1
+        ? 'RECORD T1–T3'
+        : 'RECORD T4 + T5 BEFORE FOG WINDOW CLOSES';
+    const tubeColor = tube.isReady ? '#7bf1a8' : '#ffd166';
+    const tensionColor =
+      tensionPct >= 85 ? '#ff6b6b' : tensionPct >= 65 ? '#ffd166' : '#7bf1a8';
+    const timeLeft = Math.ceil(state.visibilityTimeRemaining);
+    const minutes = Math.floor(timeLeft / 60);
+    const seconds = String(timeLeft % 60).padStart(2, '0');
+    const timerLabel = state.level === 2 ? `${minutes}:${seconds}` : 'NO DEADLINE';
+    const visibilityPercent =
+      targetCount === 0 ? 100 : Math.round((visibleCount / targetCount) * 100);
 
+    this._drawHudPanel(ctx, 12, 8, this.canvas.width - 24, 30, true);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = CONFIG.COLORS.TEXT_PRIMARY;
+    ctx.font = '700 12px system-ui, sans-serif';
+    ctx.fillText(`LEVEL ${state.level}`, 24, 27);
+    ctx.fillStyle = '#90e0ef';
+    ctx.font = '600 11px system-ui, sans-serif';
+    ctx.fillText(`OBJECTIVE  ${objective}`, 112, 27);
     ctx.textAlign = 'right';
-    ctx.fillStyle = CONFIG.COLORS.TEXT_MUTED;
-    ctx.fillText(`Live reading: ${liveReading} m`, this.canvas.width - 16, 28);
-    if (state.level === 2) {
-      const timeLeft = Math.ceil(state.visibilityTimeRemaining);
-      const minutes = Math.floor(timeLeft / 60);
-      const seconds = String(timeLeft % 60).padStart(2, '0');
-      ctx.fillStyle = timeLeft <= 20 ? '#ff8c8c' : CONFIG.COLORS.TEXT_MUTED;
-      ctx.fillText(`TARGET WINDOW: ${minutes}:${seconds}`, this.canvas.width - 16, 50);
-    } else {
-      ctx.fillText(`${target.code} target: ${targetElevation} m`, this.canvas.width - 16, 50);
+    ctx.fillStyle = CONFIG.COLORS.TEXT_PRIMARY;
+    ctx.font = '600 11px system-ui, sans-serif';
+    ctx.fillText(
+      `PROGRESS ${completedCount}/${targetCount}   SCORE ${state.score}   LIVES ${state.lives}`,
+      this.canvas.width - 24,
+      27
+    );
+
+    const panels = [
+      { x: 16, width: 210 },
+      { x: 234, width: 210 },
+      { x: 525, width: 190 },
+      { x: 723, width: 221 },
+    ];
+    for (const panel of panels) {
+      this._drawHudPanel(ctx, panel.x, 42, panel.width, 36);
     }
 
-    let statusText = `MOVE THE RIG INTO SHAFT ${targetShaftIndex + 1}`;
-    let statusColor = '#94a3b8';
-    if (state.level === 2 && !state.measurement.targetVisible) {
+    ctx.textAlign = 'left';
+    ctx.fillStyle = CONFIG.COLORS.TEXT_MUTED;
+    ctx.font = '600 9px system-ui, sans-serif';
+    ctx.fillText('ELEVATION  ·  LIVE / TARGET', panels[0].x + 9, 54);
+    ctx.fillStyle = CONFIG.COLORS.TEXT_PRIMARY;
+    ctx.font = '700 13px system-ui, sans-serif';
+    ctx.fillText(`${liveReading} m  /  ${target.code} ${targetElevation} m`, panels[0].x + 9, 70);
+
+    ctx.fillStyle = CONFIG.COLORS.TEXT_MUTED;
+    ctx.font = '600 9px system-ui, sans-serif';
+    ctx.fillText('BAROMETRIC TUBE', panels[1].x + 9, 54);
+    ctx.fillStyle = tubeColor;
+    ctx.font = '700 13px system-ui, sans-serif';
+    ctx.fillText(
+      `${Math.round(tube.temperatureC)}°C  ·  ${
+        tube.isReady ? 'READY' : tube.isHeating ? 'HEATING' : 'COLD'
+      }`,
+      panels[1].x + 9,
+      70
+    );
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+    ctx.fillRect(panels[1].x + 9, 73, panels[1].width - 18, 3);
+    ctx.fillStyle = tubeColor;
+    ctx.fillRect(panels[1].x + 9, 73, (panels[1].width - 18) * tubeProgress, 3);
+
+    const cableStatus = state.winch.isSnapped
+      ? 'SNAPPED'
+      : state.winch.tensionWarning
+        ? 'DANGER'
+        : tensionPct >= 65
+          ? 'HIGH'
+          : 'SAFE';
+    ctx.fillStyle = CONFIG.COLORS.TEXT_MUTED;
+    ctx.font = '600 9px system-ui, sans-serif';
+    ctx.fillText('WINCH TENSION  ·  CABLE', panels[2].x + 9, 54);
+    ctx.fillStyle = state.winch.isSnapped || state.winch.tensionWarning ? '#ff8c8c' : tensionColor;
+    ctx.font = '700 13px system-ui, sans-serif';
+    ctx.fillText(`${tensionPct}%  ·  ${cableStatus}`, panels[2].x + 9, 70);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+    ctx.fillRect(panels[2].x + 9, 73, panels[2].width - 18, 3);
+    ctx.fillStyle = tensionColor;
+    ctx.fillRect(panels[2].x + 9, 73, (panels[2].width - 18) * (tensionPct / 100), 3);
+
+    const visibilityColor = visibilityPercent <= 50 ? '#ffd166' : '#90e0ef';
+    ctx.fillStyle = CONFIG.COLORS.TEXT_MUTED;
+    ctx.font = '600 9px system-ui, sans-serif';
+    ctx.fillText('FOG VISIBILITY  ·  TIME LEFT', panels[3].x + 9, 54);
+    ctx.fillStyle = state.level === 2 && timeLeft <= 20 ? '#ff8c8c' : visibilityColor;
+    ctx.font = '700 13px system-ui, sans-serif';
+    ctx.fillText(
+      `${visibilityPercent}% CLEAR  ·  ${timerLabel}`,
+      panels[3].x + 9,
+      70
+    );
+
+    this._drawTargetProgress(ctx, state, environment);
+
+    let statusText = `MOVE TO SHAFT ${targetShaftIndex + 1}  ·  ${target.code}`;
+    let statusColor = CONFIG.COLORS.TEXT_MUTED;
+    if (state.winch.isSnapped) {
+      statusText = 'CABLE SNAPPED — RESET THE MEASUREMENT ATTEMPT';
+      statusColor = '#ff6b6b';
+    } else if (state.winch.tensionWarning) {
+      statusText = 'CABLE DANGER — RETRACT OR HOLD SHIFT TO STEADY';
+      statusColor = '#ffd166';
+    } else if (state.level === 2 && !state.measurement.targetVisible) {
       statusText = `${target.code} OBSCURED BY FOG — WAIT FOR CLEAR VISIBILITY`;
       statusColor = '#ffd166';
-    } else if (
-      state.measurement.activeShaftIndex === targetShaftIndex &&
-      state.measurement.aligned
-    ) {
+    } else if (state.measurement.activeShaftIndex === targetShaftIndex && state.measurement.aligned) {
       statusText = state.hypsometer.isReady
         ? `${target.code} ALIGNED — PRESS SPACE OR CLICK TO MEASURE`
         : `${target.code} ALIGNED — HEAT THE TUBE TO MEASURE`;
@@ -570,49 +623,45 @@ export class Renderer {
       statusText = `IN SHAFT ${targetShaftIndex + 1} — OPERATE WINCH TO ALIGN ${target.code}`;
       statusColor = '#48cae4';
     }
-
+    this._drawHudPanel(ctx, this.canvas.width / 2 - 240, 158, 480, 44);
     ctx.textAlign = 'center';
     ctx.fillStyle = statusColor;
-    ctx.fillText(statusText, this.canvas.width / 2, 28);
-
-    if (state.level === 2) {
-      this._drawTargetProgress(ctx, state, environment);
-      ctx.fillStyle = state.winch.laneTransferBlocked ? '#ffd166' : CONFIG.COLORS.TEXT_MUTED;
-      ctx.font = '600 11px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(
-        state.winch.laneTransferBlocked
-          ? 'RETRACT THE TETHER BELOW 132 TO CROSS LANES'
-          : 'LANE TRANSFER: RETRACT THE TETHER BELOW 132',
-        this.canvas.width / 2,
-        116
-      );
-    }
-
-    if (state.winch.tensionWarning || state.winch.isSnapped) {
-      ctx.fillStyle = state.winch.isSnapped ? '#ff6b6b' : '#ffd166';
-      ctx.font = '700 12px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(
-        state.winch.isSnapped
-          ? 'CABLE SNAPPED — RESET THE MEASUREMENT ATTEMPT'
-          : 'CABLE DANGER — RETRACT OR HOLD SHIFT TO STEADY',
-        this.canvas.width / 2,
-        146
-      );
-    }
+    ctx.font = '700 12px system-ui, sans-serif';
+    ctx.fillText(statusText, this.canvas.width / 2, 174);
 
     if (state.measurement.feedback) {
       ctx.fillStyle =
         state.measurement.feedbackType === 'correct' ? '#7bf1a8' : '#ff8c8c';
-      ctx.font = '600 13px system-ui, sans-serif';
-      ctx.fillText(state.measurement.feedback, this.canvas.width / 2, state.level === 2 ? 96 : 68);
+      ctx.font = '600 12px system-ui, sans-serif';
+      ctx.fillText(state.measurement.feedback, this.canvas.width / 2, 194);
+    }
+
+    if (state.level === 2) {
+      ctx.fillStyle = state.winch.laneTransferBlocked ? '#ffd166' : CONFIG.COLORS.TEXT_MUTED;
+      ctx.font = '600 10px system-ui, sans-serif';
+      ctx.fillText(
+        state.winch.laneTransferBlocked
+          ? 'RETRACT BELOW 132 TO CROSS LANES'
+          : 'LANE TRANSFER  ·  RETRACT BELOW 132',
+        this.canvas.width / 2,
+        214
+      );
     }
 
     if (state.level === 2 && state.measurement.canRetry) {
       this._drawAttemptRetryButton(ctx, input, state.winch.isSnapped);
     }
     ctx.restore();
+  }
+
+  _drawHudPanel(ctx, x, y, width, height, isHeader = false) {
+    ctx.fillStyle = isHeader ? 'rgba(8, 24, 40, 0.9)' : 'rgba(8, 24, 40, 0.82)';
+    ctx.strokeStyle = isHeader ? 'rgba(144, 224, 239, 0.62)' : 'rgba(144, 224, 239, 0.36)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(x, y, width, height, isHeader ? 7 : 6);
+    ctx.fill();
+    ctx.stroke();
   }
 
   _drawAttemptRetryButton(ctx, input, isSnapped) {
@@ -641,12 +690,15 @@ export class Renderer {
   }
 
   _drawTargetProgress(ctx, state, environment) {
-    const indicatorWidth = 154;
+    const indicatorWidth = environment.targetIndicators.length > 2 ? 124 : 190;
     const indicatorHeight = 38;
-    const gap = 12;
+    const gap = 8;
     const startX =
-      this.canvas.width / 2 - (indicatorWidth * environment.targetIndicators.length + gap) / 2;
-    const y = 44;
+      this.canvas.width / 2 -
+      (indicatorWidth * environment.targetIndicators.length +
+        gap * (environment.targetIndicators.length - 1)) /
+        2;
+    const y = 118;
 
     ctx.save();
     for (let i = 0; i < environment.targetIndicators.length; i++) {
@@ -662,34 +714,45 @@ export class Renderer {
         status = 'RECORDED';
       } else if (!targetVisible) {
         status = 'OBSCURED';
+      } else if (state.measurement.activeTargetIndex === i && state.measurement.aligned) {
+        status = 'ALIGNED';
       } else if (progress.attempts > 0) {
         status = `${progress.attempts} ATTEMPT${progress.attempts === 1 ? '' : 'S'}`;
       }
       const statusColor = progress.completed
         ? '#7bf1a8'
-        : targetVisible
-          ? CONFIG.COLORS.TEXT_MUTED
-          : '#ffd166';
+        : !targetVisible
+          ? '#ffd166'
+          : state.measurement.activeTargetIndex === i && state.measurement.aligned
+            ? '#7bf1a8'
+            : CONFIG.COLORS.TEXT_MUTED;
 
-      ctx.fillStyle = 'rgba(10, 28, 42, 0.78)';
-      ctx.strokeStyle = progress.completed ? '#7bf1a8' : 'rgba(144, 224, 239, 0.72)';
-      ctx.lineWidth = 1.5;
+      this._drawHudPanel(ctx, x, y, indicatorWidth, indicatorHeight);
+      ctx.strokeStyle = progress.completed
+        ? '#7bf1a8'
+        : state.measurement.activeTargetIndex === i
+          ? '#90e0ef'
+          : 'rgba(144, 224, 239, 0.36)';
+      ctx.lineWidth = progress.completed || state.measurement.activeTargetIndex === i ? 1.5 : 1;
       ctx.beginPath();
       ctx.roundRect(x, y, indicatorWidth, indicatorHeight, 6);
-      ctx.fill();
       ctx.stroke();
       ctx.textAlign = 'left';
       ctx.fillStyle = CONFIG.COLORS.TEXT_PRIMARY;
-      ctx.font = '700 11px system-ui, sans-serif';
-      ctx.fillText(target.code, x + 9, y + 15);
+      ctx.font = '700 10px system-ui, sans-serif';
+      ctx.fillText(`${target.code} · SH${target.shaftIndex + 1}`, x + 8, y + 14);
       ctx.textAlign = 'right';
       ctx.fillStyle = statusColor;
-      ctx.font = '600 10px system-ui, sans-serif';
-      ctx.fillText(status, x + indicatorWidth - 9, y + 15);
+      ctx.font = '700 9px system-ui, sans-serif';
+      ctx.fillText(status, x + indicatorWidth - 8, y + 14);
       ctx.textAlign = 'left';
       ctx.fillStyle = CONFIG.COLORS.TEXT_MUTED;
-      ctx.font = '500 10px system-ui, sans-serif';
-      ctx.fillText(`Shaft ${target.shaftIndex + 1} · ${elevation} m`, x + 9, y + 30);
+      ctx.font = '500 9px system-ui, sans-serif';
+      ctx.fillText(
+        `${elevation} m  ·  ${progress.attempts} attempt${progress.attempts === 1 ? '' : 's'}`,
+        x + 8,
+        y + 30
+      );
     }
     ctx.restore();
   }
