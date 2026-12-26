@@ -4,6 +4,12 @@ export const CONFIG = {
   MAX_DELTA_TIME: 0.05, // Clamp dt to 50ms to prevent physics spikes on tab switch
   DOCK_DECK_Y: 430,
   ELEVATION_METERS_PER_PIXEL: 2.5,
+  LEVEL_COMPLETE_BUTTON: {
+    x: 330,
+    y: 356,
+    width: 300,
+    height: 56,
+  },
   BAROMETRIC_TUBE: {
     AMBIENT_TEMPERATURE_C: 20,
     READY_TEMPERATURE_C: 100,
@@ -66,5 +72,6 @@ export const GAME_STATES = Object.freeze({
   MENU: 'MENU',
   PLAYING: 'PLAYING',
   PAUSED: 'PAUSED',
+  LEVEL_COMPLETE: 'LEVEL_COMPLETE',
   GAME_OVER: 'GAME_OVER',
 });

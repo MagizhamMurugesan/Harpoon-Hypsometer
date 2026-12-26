@@ -22,7 +22,15 @@ export class Renderer {
 
     // 2. Midground layer: vertical shafts, floating platforms, stations, far-side targets
     this._drawVerticalShafts(ctx, environment.shafts);
-    this._drawTargetIndicators(ctx, environment.targetIndicators, environment.time, 'T1');
+    const activeTarget =
+      environment.targetIndicators[state.measurement.activeTargetIndex] ||
+      environment.targetIndicators[environment.targetIndicators.length - 1];
+    this._drawTargetIndicators(
+      ctx,
+      environment.targetIndicators,
+      environment.time,
+      activeTarget.code
+    );
     this._drawPlatforms(ctx, environment.platforms);
     this._drawMeasurementStations(ctx, environment.stations, environment.time);
 
@@ -34,16 +42,18 @@ export class Renderer {
     this._drawBarometricTube(ctx, state.player, state.hypsometer);
     this._drawAimReticle(ctx, input.pointer);
     this._drawHUD(ctx, state, environment);
-    if (tutorial && state.is(GAME_STATES.PLAYING)) {
+    if (tutorial && state.level === 1 && state.is(GAME_STATES.PLAYING)) {
       this._drawTutorialBanner(ctx, canvas, tutorial.getCurrentMessage());
     }
 
-    if (state.is(GAME_STATES.MENU)) {
+    if (state.is(GAME_STATES.LEVEL_COMPLETE)) {
+      this._drawLevelCompleteScreen(ctx, canvas, state, input);
+    } else if (state.is(GAME_STATES.GAME_OVER)) {
+      this._drawGameOverScreen(ctx, canvas, state);
+    } else if (state.is(GAME_STATES.MENU)) {
       this._drawOverlay(ctx, canvas, 'HARPOON HYPSOMETER', 'Press ENTER or Click to Launch');
     } else if (state.is(GAME_STATES.PAUSED)) {
       this._drawOverlay(ctx, canvas, 'PAUSED', 'Press ESC or P to Resume');
-    } else if (state.is(GAME_STATES.GAME_OVER)) {
-      this._drawOverlay(ctx, canvas, 'GAME OVER', `Score: ${state.score} — Press ENTER to Retry`);
     }
   }
 
@@ -417,7 +427,9 @@ export class Renderer {
       130
     );
 
-    const target = environment.targetIndicators[0];
+    const target =
+      environment.targetIndicators[state.measurement.activeTargetIndex] ||
+      environment.targetIndicators[environment.targetIndicators.length - 1];
     const targetElevation =
       (CONFIG.DOCK_DECK_Y - target.y) * CONFIG.ELEVATION_METERS_PER_PIXEL;
     const liveReading = Math.round(state.measurement.elevationDelta / 5) * 5;
@@ -425,20 +437,21 @@ export class Renderer {
     ctx.textAlign = 'right';
     ctx.fillStyle = CONFIG.COLORS.TEXT_MUTED;
     ctx.fillText(`Live reading: ${liveReading} m`, this.canvas.width - 16, 28);
-    ctx.fillText(`T1 target: ${targetElevation} m`, this.canvas.width - 16, 50);
+    ctx.fillText(`${target.code} target: ${targetElevation} m`, this.canvas.width - 16, 50);
 
-    let statusText = 'MOVE THE RIG INTO SHAFT 1';
+    let statusText = `MOVE THE RIG INTO SHAFT ${state.measurement.activeTargetIndex + 1}`;
     let statusColor = '#94a3b8';
-    if (state.measurement.completedTargets.has('T1')) {
-      statusText = 'FIRST ELEVATION CHALLENGE COMPLETE';
-      statusColor = '#90e0ef';
-    } else if (state.measurement.activeShaftIndex === 0 && state.measurement.aligned) {
+    if (
+      state.measurement.activeShaftIndex === state.measurement.activeTargetIndex &&
+      state.measurement.aligned
+    ) {
       statusText = state.hypsometer.isReady
-        ? 'T1 ALIGNED — PRESS SPACE OR CLICK TO MEASURE'
-        : 'T1 ALIGNED — HEAT THE TUBE TO MEASURE';
+        ? `${target.code} ALIGNED — PRESS SPACE OR CLICK TO MEASURE`
+        : `${target.code} ALIGNED — HEAT THE TUBE TO MEASURE`;
       statusColor = state.hypsometer.isReady ? '#ffd166' : '#48cae4';
-    } else if (state.measurement.activeShaftIndex === 0) {
-      statusText = 'IN SHAFT 1 — OPERATE WINCH TO ALIGN T1';
+    } else if (state.measurement.activeShaftIndex === state.measurement.activeTargetIndex) {
+      statusText =
+        `IN SHAFT ${state.measurement.activeTargetIndex + 1} — OPERATE WINCH TO ALIGN ${target.code}`;
       statusColor = '#48cae4';
     }
 
@@ -452,6 +465,84 @@ export class Renderer {
       ctx.font = '600 13px system-ui, sans-serif';
       ctx.fillText(state.measurement.feedback, this.canvas.width / 2, 68);
     }
+    ctx.restore();
+  }
+
+  _drawLevelCompleteScreen(ctx, canvas, state, input) {
+    ctx.save();
+    ctx.fillStyle = CONFIG.COLORS.OVERLAY_BG;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const accuracy =
+      state.measurement.attempts === 0
+        ? 0
+        : Math.round((state.measurement.completedTargets.size / state.measurement.attempts) * 100);
+    const accuracyFeedback =
+      accuracy === 100
+        ? 'Perfect accuracy!'
+        : accuracy >= 75
+          ? 'Excellent precision.'
+          : accuracy >= 50
+            ? 'Good work — keep refining your aim.'
+            : 'Targets complete — keep refining your aim.';
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = CONFIG.COLORS.TEXT_PRIMARY;
+    ctx.font = '700 38px system-ui, sans-serif';
+    ctx.fillText(`LEVEL ${state.level} COMPLETE`, canvas.width / 2, 142);
+    ctx.fillStyle = CONFIG.COLORS.TEXT_MUTED;
+    ctx.font = '500 18px system-ui, sans-serif';
+    ctx.fillText(`Score: ${state.score}`, canvas.width / 2, 200);
+    ctx.fillText(
+      `Accuracy: ${state.measurement.completedTargets.size}/${state.measurement.attempts} correct (${accuracy}%)`,
+      canvas.width / 2,
+      235
+    );
+    ctx.fillStyle = accuracy === 100 ? '#7bf1a8' : '#ffd166';
+    ctx.font = '600 16px system-ui, sans-serif';
+    ctx.fillText(accuracyFeedback, canvas.width / 2, 270);
+
+    const button = CONFIG.LEVEL_COMPLETE_BUTTON;
+    const isHovered =
+      input.pointer.x >= button.x &&
+      input.pointer.x <= button.x + button.width &&
+      input.pointer.y >= button.y &&
+      input.pointer.y <= button.y + button.height;
+    ctx.fillStyle = isHovered ? '#ffd166' : '#d99b52';
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(button.x, button.y, button.width, button.height, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#102030';
+    ctx.font = '700 16px system-ui, sans-serif';
+    ctx.fillText(
+      state.level === 1 ? 'PROCEED TO LEVEL 2' : 'RETURN TO LEVEL 1',
+      canvas.width / 2,
+      button.y + 35
+    );
+    ctx.restore();
+  }
+
+  _drawGameOverScreen(ctx, canvas, state) {
+    ctx.save();
+    ctx.fillStyle = CONFIG.COLORS.OVERLAY_BG;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const accuracy =
+      state.measurement.attempts === 0
+        ? 0
+        : Math.round((state.measurement.completedTargets.size / state.measurement.attempts) * 100);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = CONFIG.COLORS.TEXT_PRIMARY;
+    ctx.font = '700 40px system-ui, sans-serif';
+    ctx.fillText(`LEVEL ${state.level} FAILED`, canvas.width / 2, 200);
+    ctx.fillStyle = CONFIG.COLORS.TEXT_MUTED;
+    ctx.font = '500 18px system-ui, sans-serif';
+    ctx.fillText(`Score: ${state.score}`, canvas.width / 2, 246);
+    ctx.fillText(`Accuracy: ${accuracy}%`, canvas.width / 2, 278);
+    ctx.fillText('Press ENTER or click to retry', canvas.width / 2, 330);
     ctx.restore();
   }
 

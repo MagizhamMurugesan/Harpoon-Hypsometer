@@ -36,6 +36,21 @@ function update(dt) {
     return;
   }
 
+  if (state.is(GAME_STATES.LEVEL_COMPLETE)) {
+    const buttonClicked =
+      input.pointer.justClicked &&
+      CollisionSystem.pointInRect(input.pointer.x, input.pointer.y, CONFIG.LEVEL_COMPLETE_BUTTON);
+    if (input.wasKeyPressed('Enter') || buttonClicked) {
+      if (state.level === 1) {
+        state.startNextLevel();
+      } else {
+        state.startNewGame();
+      }
+      tutorial.reset();
+    }
+    return;
+  }
+
   if (input.wasKeyPressed('Escape') || input.wasKeyPressed('KeyP')) {
     state.togglePause();
   }
@@ -127,7 +142,7 @@ function update(dt) {
     return;
   }
 
-  // The first challenge measures a target above the dock deck.
+  // Measure the currently active target above the dock deck.
   const anchorX = state.player.x + state.player.width / 2;
   const anchorY = state.player.y + state.player.height;
   state.hypsometer.x = anchorX + Math.sin(state.hypsometer.swayAngle) * state.winch.tetherLength;
@@ -141,7 +156,7 @@ function update(dt) {
   state.hypsometer.isMeasuring =
     state.hypsometer.isReady && (input.isKeyDown('Space') || input.pointer.isDown);
 
-  // Core measurement mechanic: align with the first shaft's calibrated target.
+  // Each calibrated target maps to its corresponding shaft.
   const hx = state.hypsometer.x;
   const hy = state.hypsometer.y;
   state.measurement.elevationDelta =
@@ -158,11 +173,18 @@ function update(dt) {
   }
   state.measurement.activeShaftIndex = shaftIndex;
 
-  const target = environment.targetIndicators[0];
+  const targetIndex = environment.targetIndicators.findIndex(
+    (indicator) => !state.measurement.completedTargets.has(indicator.code)
+  );
+  state.measurement.activeTargetIndex = Math.max(0, targetIndex);
+  const target =
+    environment.targetIndicators[state.measurement.activeTargetIndex] ||
+    environment.targetIndicators[environment.targetIndicators.length - 1];
   const targetElevation = (CONFIG.DOCK_DECK_Y - target.y) * CONFIG.ELEVATION_METERS_PER_PIXEL;
   state.measurement.targetElevation = targetElevation;
   const isAligned =
-    shaftIndex === 0 && Math.hypot(hx - target.x, hy - target.y) <= 26;
+    shaftIndex === state.measurement.activeTargetIndex &&
+    Math.hypot(hx - target.x, hy - target.y) <= 26;
   state.measurement.aligned = isAligned;
   state.measurement.feedbackTimer = Math.max(0, state.measurement.feedbackTimer - dt);
   if (state.measurement.feedbackTimer === 0) {
@@ -178,24 +200,30 @@ function update(dt) {
       state.measurement.feedback = 'Tube not ready — press H to heat it before measuring.';
       state.measurement.feedbackType = 'incorrect';
     } else {
+      state.measurement.attempts += 1;
       const measuredElevation = Math.round(state.measurement.elevationDelta / 5) * 5;
       state.measurement.measuredElevation = measuredElevation;
 
-      if (shaftIndex !== 0) {
-        state.measurement.feedback = 'Incorrect — move the rig into Shaft 1 beside T1.';
+      if (shaftIndex !== state.measurement.activeTargetIndex) {
+        state.measurement.feedback =
+          `Incorrect — move the rig into Shaft ${state.measurement.activeTargetIndex + 1} beside ${target.code}.`;
         state.measurement.feedbackType = 'incorrect';
       } else if (!isAligned) {
-        state.measurement.feedback = 'Incorrect — align the hypsometer with the T1 target ring.';
+        state.measurement.feedback =
+          `Incorrect — align the hypsometer with the ${target.code} target ring.`;
         state.measurement.feedbackType = 'incorrect';
       } else if (measuredElevation !== targetElevation) {
         state.measurement.feedback =
-          `Incorrect — ${measuredElevation} m; T1 is ${targetElevation} m. Adjust the winch and retry.`;
+          `Incorrect — ${measuredElevation} m; ${target.code} is ${targetElevation} m. Adjust the winch and retry.`;
         state.measurement.feedbackType = 'incorrect';
       } else {
         state.measurement.completedTargets.add(target.code);
         state.score += 100;
-        state.measurement.feedback = `Correct! T1 elevation: ${targetElevation} m.`;
+        state.measurement.feedback = `Correct! ${target.code} elevation: ${targetElevation} m.`;
         state.measurement.feedbackType = 'correct';
+        if (state.measurement.completedTargets.size >= environment.targetIndicators.length) {
+          state.setState(GAME_STATES.LEVEL_COMPLETE);
+        }
       }
     }
   }

@@ -43,10 +43,12 @@ export class StateManager {
 
     this.measurement = {
       activeShaftIndex: -1,
+      activeTargetIndex: 0,
       aligned: false,
       elevationDelta: 0,
       targetElevation: 0,
       measuredElevation: null,
+      attempts: 0,
       feedback: '',
       feedbackType: '',
       feedbackTimer: 0,
@@ -64,14 +66,29 @@ export class StateManager {
   }
 
   startNewGame() {
+    this.level = 1;
     this.score = 0;
     this.lives = 3;
+    this._resetLevelProgress();
+  }
+
+  startNextLevel() {
+    if (!this.is(GAME_STATES.LEVEL_COMPLETE)) {
+      throw new Error('Cannot advance before completing the current level.');
+    }
+    this.level += 1;
+    this._resetLevelProgress();
+  }
+
+  _resetLevelProgress() {
     this.altitude = 0;
     this.elapsedTime = 0;
     this.player.x = CONFIG.CANVAS_WIDTH / 2 - CONFIG.PLAYER.WIDTH / 2;
     this.player.vx = 0;
     this.winch.tetherLength = CONFIG.WINCH.INITIAL_LENGTH;
     this.winch.reelAngle = 0;
+    this.winch.isExtending = false;
+    this.winch.isRetracting = false;
     this.winch.isStabilizing = false;
     this.winch.tension = 0;
     this.winch.isSnapped = false;
@@ -84,10 +101,12 @@ export class StateManager {
     this.hypsometer.isHeating = false;
     this.hypsometer.isReady = false;
     this.measurement.activeShaftIndex = -1;
+    this.measurement.activeTargetIndex = 0;
     this.measurement.aligned = false;
     this.measurement.elevationDelta = 0;
     this.measurement.targetElevation = 0;
     this.measurement.measuredElevation = null;
+    this.measurement.attempts = 0;
     this.measurement.feedback = '';
     this.measurement.feedbackType = '';
     this.measurement.feedbackTimer = 0;
