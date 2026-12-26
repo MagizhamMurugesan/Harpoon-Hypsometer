@@ -50,6 +50,39 @@ function update(dt) {
   state.player.vx = moveDir * CONFIG.PLAYER.SPEED;
   state.player.x += state.player.vx * dt;
 
+  // Winch tether extend / retract (W/Up = retract, S/Down = extend)
+  let reelDir = 0;
+  if (input.isKeyDown('ArrowUp') || input.isKeyDown('KeyW')) reelDir -= 1;
+  if (input.isKeyDown('ArrowDown') || input.isKeyDown('KeyS')) reelDir += 1;
+
+  state.winch.isRetracting = reelDir < 0;
+  state.winch.isExtending = reelDir > 0;
+  state.winch.tetherLength = Math.min(
+    CONFIG.WINCH.MAX_LENGTH,
+    Math.max(CONFIG.WINCH.MIN_LENGTH, state.winch.tetherLength + reelDir * CONFIG.WINCH.REEL_SPEED * dt)
+  );
+  state.winch.reelAngle += reelDir * 5.5 * dt;
+
+  // Subtle pendulum sway driven by horizontal velocity
+  const targetSway = -moveDir * 0.18;
+  state.hypsometer.swayVel += (targetSway - state.hypsometer.swayAngle) * 18 * dt;
+  state.hypsometer.swayVel *= Math.pow(0.08, dt);
+  state.hypsometer.swayAngle += state.hypsometer.swayVel * dt;
+
+  // Update hypsometer world position
+  const anchorX = state.player.x + state.player.width / 2;
+  const anchorY = state.player.y + state.player.height;
+  state.hypsometer.x = anchorX + Math.sin(state.hypsometer.swayAngle) * state.winch.tetherLength;
+  state.hypsometer.y = anchorY + Math.cos(state.hypsometer.swayAngle) * state.winch.tetherLength;
+
+  // Barometric tube level & altitude reading (0..1000m)
+  const normDepth =
+    (state.winch.tetherLength - CONFIG.WINCH.MIN_LENGTH) /
+    (CONFIG.WINCH.MAX_LENGTH - CONFIG.WINCH.MIN_LENGTH);
+  state.hypsometer.barometricLevel = 1 - normDepth * 0.85;
+  state.altitude = (1 - normDepth) * 1200 + 200;
+  state.hypsometer.isMeasuring = input.isKeyDown('Space') || input.pointer.isDown;
+
   collision.update(state);
 }
 

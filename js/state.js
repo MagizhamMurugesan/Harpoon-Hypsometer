@@ -16,6 +16,23 @@ export class StateManager {
       vx: 0,
     };
 
+    this.winch = {
+      tetherLength: CONFIG.WINCH.INITIAL_LENGTH,
+      reelAngle: 0,
+      isExtending: false,
+      isRetracting: false,
+    };
+
+    this.hypsometer = {
+      x: CONFIG.CANVAS_WIDTH / 2,
+      y: CONFIG.PLAYER.Y + CONFIG.PLAYER.HEIGHT + CONFIG.WINCH.INITIAL_LENGTH,
+      radius: 10,
+      swayAngle: 0,
+      swayVel: 0,
+      barometricLevel: 0.5, // 0..1 fluid column level
+      isMeasuring: false,
+    };
+
     this.entities = [];
   }
 
@@ -33,6 +50,12 @@ export class StateManager {
     this.elapsedTime = 0;
     this.player.x = CONFIG.CANVAS_WIDTH / 2 - CONFIG.PLAYER.WIDTH / 2;
     this.player.vx = 0;
+    this.winch.tetherLength = CONFIG.WINCH.INITIAL_LENGTH;
+    this.winch.reelAngle = 0;
+    this.hypsometer.swayAngle = 0;
+    this.hypsometer.swayVel = 0;
+    this.hypsometer.barometricLevel = 0.5;
+    this.hypsometer.isMeasuring = false;
     this.entities = [];
     this.setState(GAME_STATES.PLAYING);
   }

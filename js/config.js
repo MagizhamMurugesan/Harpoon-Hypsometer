@@ -9,6 +9,12 @@ export const CONFIG = {
     SPEED: 280,
     Y: 402,
   },
+  WINCH: {
+    REEL_SPEED: 160,
+    MIN_LENGTH: 28,
+    MAX_LENGTH: 310,
+    INITIAL_LENGTH: 70,
+  },
   COLORS: {
     // Atmospheric sky gradient (high-altitude twilight-to-amber)
     SKY_TOP: '#12264a',

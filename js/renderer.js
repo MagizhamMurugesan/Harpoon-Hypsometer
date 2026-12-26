@@ -23,8 +23,12 @@ export class Renderer {
     this._drawPlatforms(ctx, environment.platforms);
     this._drawMeasurementStations(ctx, environment.stations, environment.time);
 
-    // 3. Foreground layer: player, aim reticle, HUD, and state overlays
+    // 3. Foreground layer: winch-tether hypsometer assembly, player, reticle, HUD
+    this._drawWinchAndTether(ctx, state);
     this._drawPlayer(ctx, state.player);
+    this._drawWinchDrum(ctx, state.player, state.winch);
+    this._drawHypsometerDevice(ctx, state.hypsometer);
+    this._drawBarometricTube(ctx, state.player, state.hypsometer);
     this._drawAimReticle(ctx, input.pointer);
     this._drawHUD(ctx, state);
 
@@ -221,6 +225,86 @@ export class Renderer {
 
     ctx.fillStyle = CONFIG.COLORS.PLAYER_ACCENT;
     ctx.fillRect(player.x + 6, player.y + 6, player.width - 12, 6);
+    ctx.restore();
+  }
+
+  _drawWinchAndTether(ctx, state) {
+    const anchorX = state.player.x + state.player.width / 2;
+    const anchorY = state.player.y + state.player.height;
+
+    ctx.save();
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(anchorX, anchorY);
+    ctx.lineTo(state.hypsometer.x, state.hypsometer.y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _drawWinchDrum(ctx, player, winch) {
+    const cx = player.x + player.width / 2;
+    const cy = player.y + player.height - 4;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(winch.reelAngle);
+
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.arc(0, 0, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#ffd166';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-6, 0);
+    ctx.lineTo(6, 0);
+    ctx.moveTo(0, -6);
+    ctx.lineTo(0, 6);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _drawHypsometerDevice(ctx, hypsometer) {
+    ctx.save();
+    ctx.translate(hypsometer.x, hypsometer.y);
+
+    // Outer brass/steel capsule
+    ctx.fillStyle = hypsometer.isMeasuring ? '#ff6b6b' : '#48cae4';
+    ctx.beginPath();
+    ctx.arc(0, 0, hypsometer.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Inner sensor core
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(0, 0, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  _drawBarometricTube(ctx, player, hypsometer) {
+    const tubeX = player.x - 14;
+    const tubeY = player.y - 16;
+    const tubeW = 8;
+    const tubeH = 40;
+
+    ctx.save();
+    // Glass tube housing
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+    ctx.strokeStyle = '#90e0ef';
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(tubeX, tubeY, tubeW, tubeH);
+    ctx.strokeRect(tubeX, tubeY, tubeW, tubeH);
+
+    // Barometric fluid column
+    const fillH = Math.max(4, (tubeH - 4) * hypsometer.barometricLevel);
+    ctx.fillStyle = hypsometer.isMeasuring ? '#ff6b6b' : '#ffd166';
+    ctx.fillRect(tubeX + 2, tubeY + tubeH - 2 - fillH, tubeW - 4, fillH);
     ctx.restore();
   }
 
