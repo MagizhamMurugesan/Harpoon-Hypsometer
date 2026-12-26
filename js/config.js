@@ -11,6 +11,12 @@ export const CONFIG = {
     width: 300,
     height: 56,
   },
+  LEVEL_RESTART_BUTTON: {
+    x: 330,
+    y: 426,
+    width: 300,
+    height: 48,
+  },
   ATTEMPT_RETRY_BUTTON: {
     x: 330,
     y: 448,

@@ -56,12 +56,14 @@ export class Renderer {
     if (state.is(GAME_STATES.LEVEL_COMPLETE)) {
       this._drawLevelCompleteScreen(ctx, canvas, state, input);
     } else if (state.is(GAME_STATES.GAME_OVER)) {
-      this._drawGameOverScreen(ctx, canvas, state);
+      this._drawGameOverScreen(ctx, canvas, state, input);
     } else if (state.is(GAME_STATES.MENU)) {
       this._drawOverlay(ctx, canvas, 'HARPOON HYPSOMETER', 'Press ENTER or click to launch');
       this._drawIntroControls(ctx, canvas);
+      this.canvas.style.cursor = 'pointer';
     } else if (state.is(GAME_STATES.PAUSED)) {
       this._drawOverlay(ctx, canvas, 'PAUSED', 'Press ESC or click to resume');
+      this.canvas.style.cursor = 'pointer';
     }
   }
 
@@ -797,6 +799,28 @@ export class Renderer {
     ctx.fillText(label, button.x + button.width / 2, button.y + 17);
   }
 
+  _drawRestartButton(ctx, input) {
+    const button = CONFIG.LEVEL_RESTART_BUTTON;
+    const isHovered =
+      input.pointer.x >= button.x &&
+      input.pointer.x <= button.x + button.width &&
+      input.pointer.y >= button.y &&
+      input.pointer.y <= button.y + button.height;
+
+    ctx.fillStyle = isHovered ? '#ffd166' : '#354f69';
+    ctx.strokeStyle = '#90e0ef';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(button.x, button.y, button.width, button.height, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = isHovered ? '#102030' : CONFIG.COLORS.TEXT_PRIMARY;
+    ctx.font = '700 14px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('RESTART LEVEL (R)', this.canvas.width / 2, button.y + 30);
+    return isHovered;
+  }
+
   _drawAttemptRetryButton(ctx, input, isSnapped) {
     const button = CONFIG.ATTEMPT_RETRY_BUTTON;
     const isHovered =
@@ -940,10 +964,12 @@ export class Renderer {
       canvas.width / 2,
       button.y + 35
     );
+    const restartHovered = this._drawRestartButton(ctx, input);
+    this.canvas.style.cursor = isHovered || restartHovered ? 'pointer' : 'crosshair';
     ctx.restore();
   }
 
-  _drawGameOverScreen(ctx, canvas, state) {
+  _drawGameOverScreen(ctx, canvas, state, input) {
     ctx.save();
     ctx.fillStyle = CONFIG.COLORS.OVERLAY_BG;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -968,6 +994,8 @@ export class Renderer {
       312
     );
     ctx.fillText('Press ENTER or click for a new run; press R to restart this level', canvas.width / 2, 350);
+    this._drawRestartButton(ctx, input);
+    this.canvas.style.cursor = 'pointer';
     ctx.restore();
   }
 

@@ -42,12 +42,16 @@ function restartMeasurementAttempt() {
   state.measurement.feedbackTimer = 0;
 }
 
+function restartCurrentLevel() {
+  state.restartLevel();
+  environment.setLevel(state.level);
+  state.configureTargets(environment.targetIndicators);
+  tutorial.reset();
+}
+
 function update(dt) {
   if (!state.is(GAME_STATES.MENU) && input.wasKeyPressed('KeyR')) {
-    state.restartLevel();
-    environment.setLevel(state.level);
-    state.configureTargets(environment.targetIndicators);
-    tutorial.reset();
+    restartCurrentLevel();
     return;
   }
 
@@ -62,6 +66,17 @@ function update(dt) {
   }
 
   if (state.is(GAME_STATES.GAME_OVER)) {
+    const restartClicked =
+      input.pointer.justClicked &&
+      CollisionSystem.pointInRect(
+        input.pointer.x,
+        input.pointer.y,
+        CONFIG.LEVEL_RESTART_BUTTON
+      );
+    if (restartClicked) {
+      restartCurrentLevel();
+      return;
+    }
     if (input.wasKeyPressed('Enter') || input.pointer.justClicked) {
       state.startNewGame();
       environment.setLevel(state.level);
@@ -72,6 +87,17 @@ function update(dt) {
   }
 
   if (state.is(GAME_STATES.LEVEL_COMPLETE)) {
+    const restartClicked =
+      input.pointer.justClicked &&
+      CollisionSystem.pointInRect(
+        input.pointer.x,
+        input.pointer.y,
+        CONFIG.LEVEL_RESTART_BUTTON
+      );
+    if (restartClicked) {
+      restartCurrentLevel();
+      return;
+    }
     const buttonClicked =
       input.pointer.justClicked &&
       CollisionSystem.pointInRect(input.pointer.x, input.pointer.y, CONFIG.LEVEL_COMPLETE_BUTTON);
@@ -148,6 +174,7 @@ function update(dt) {
   const previousPlayerCenter = state.player.x + state.player.width / 2;
   state.player.vx = moveDir * CONFIG.PLAYER.SPEED;
   state.player.x += state.player.vx * dt;
+  collision.update(state);
   state.winch.laneTransferBlocked = false;
   const laneDivider = CONFIG.CANVAS_WIDTH / 2;
   const currentPlayerCenter = state.player.x + state.player.width / 2;
@@ -174,7 +201,6 @@ function update(dt) {
       state.hypsometer.swayVel = 0;
     }
     tutorial.update(state);
-    collision.update(state);
     return;
   }
 
@@ -233,7 +259,6 @@ function update(dt) {
       state.setState(GAME_STATES.GAME_OVER);
     }
     tutorial.update(state);
-    collision.update(state);
     return;
   }
 
@@ -357,7 +382,6 @@ function update(dt) {
   }
 
   tutorial.update(state);
-  collision.update(state);
 }
 
 function gameLoop(timestamp) {
