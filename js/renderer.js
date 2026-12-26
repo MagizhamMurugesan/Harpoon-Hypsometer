@@ -333,6 +333,37 @@ export class Renderer {
     ctx.textAlign = 'right';
     ctx.fillStyle = CONFIG.COLORS.TEXT_MUTED;
     ctx.fillText(`Hypsometer: ${state.altitude.toFixed(1)} m`, this.canvas.width - 16, 28);
+    ctx.fillText(`Elevation Δ: ${state.measurement.elevationDelta.toFixed(1)} m`, this.canvas.width - 16, 50);
+
+    // Target alignment status
+    let statusText = 'MOVE TO SHAFT';
+    let statusColor = '#94a3b8';
+    if (state.measurement.activeShaftIndex !== -1) {
+      if (state.measurement.aligned) {
+        statusText = state.hypsometer.isMeasuring ? 'MEASURING...' : 'ALIGNED — HOLD SPACE';
+        statusColor = '#ffd166';
+      } else {
+        statusText = 'IN SHAFT — ADJUST DEPTH';
+        statusColor = '#48cae4';
+      }
+    }
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = statusColor;
+    ctx.fillText(statusText, this.canvas.width / 2, 28);
+
+    // Measurement progress bar
+    const barW = 180;
+    const barH = 8;
+    const barX = this.canvas.width / 2 - barW / 2;
+    const barY = 38;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
+    ctx.fillRect(barX, barY, barW, barH);
+    ctx.fillStyle = '#2a9d8f';
+    ctx.fillRect(barX, barY, barW * state.measurement.progress, barH);
+    ctx.strokeStyle = '#90e0ef';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(barX, barY, barW, barH);
     ctx.restore();
   }
 

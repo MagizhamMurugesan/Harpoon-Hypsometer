@@ -83,6 +83,42 @@ function update(dt) {
   state.altitude = (1 - normDepth) * 1200 + 200;
   state.hypsometer.isMeasuring = input.isKeyDown('Space') || input.pointer.isDown;
 
+  // Core measurement mechanic: check vertical shaft & target alignment
+  const hx = state.hypsometer.x;
+  const hy = state.hypsometer.y;
+  state.measurement.elevationDelta = (CONFIG.DOCK_DECK_Y - hy) * 2.5; // meters relative to dock deck
+
+  let shaftIndex = -1;
+  for (let i = 0; i < environment.shafts.length; i++) {
+    const s = environment.shafts[i];
+    if (hx >= s.x && hx <= s.x + s.width && hy >= s.topY && hy <= s.bottomY) {
+      shaftIndex = i;
+      break;
+    }
+  }
+  state.measurement.activeShaftIndex = shaftIndex;
+
+  let isAligned = false;
+  if (shaftIndex !== -1) {
+    const target = environment.targetIndicators[shaftIndex];
+    const dist = Math.hypot(hx - target.x, hy - target.y);
+    isAligned = dist <= 26;
+
+    if (isAligned && state.hypsometer.isMeasuring && !state.measurement.completedTargets.has(target.code)) {
+      state.measurement.progress = Math.min(1, state.measurement.progress + dt * 0.65);
+      if (state.measurement.progress >= 1) {
+        state.measurement.completedTargets.add(target.code);
+        state.score += 100;
+        state.measurement.progress = 0;
+      }
+    } else {
+      state.measurement.progress = Math.max(0, state.measurement.progress - dt * 0.35);
+    }
+  } else {
+    state.measurement.progress = Math.max(0, state.measurement.progress - dt * 0.5);
+  }
+  state.measurement.aligned = isAligned;
+
   collision.update(state);
 }
 
